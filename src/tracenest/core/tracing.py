@@ -11,7 +11,7 @@ from sqlalchemy import String, cast, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from tracenest.artifacts.store import ArtifactStore, StorageError
-from tracenest.storage.models import Artifact, Project, Span, SpanEvent, Trace
+from tracenest.storage.models import Artifact, Environment, Project, Span, SpanEvent, Trace
 
 SORTABLE = {
     "started_at": Trace.started_at, "duration_ms": Trace.duration_ms, "name": Trace.name,
@@ -29,6 +29,7 @@ def list_traces(
     *,
     project_ids: Sequence[str] | None = None,
     project_slug: str | None = None,
+    environment: str | None = None,
     status: str | None = None,
     q: str | None = None,
     agent: str | None = None,
@@ -44,12 +45,18 @@ def list_traces(
     order: str = "desc",
     limit: int = 50,
     offset: int = 0,
-) -> tuple[int, list[tuple[Trace, str]]]:
-    stmt = select(Trace, Project.slug).join(Project, Project.id == Trace.project_id)
+) -> tuple[int, list[tuple[Trace, str, str | None]]]:
+    stmt = (
+        select(Trace, Project.slug, Environment.name)
+        .join(Project, Project.id == Trace.project_id)
+        .outerjoin(Environment, Environment.id == Trace.environment_id)
+    )
     if project_ids is not None:
         stmt = stmt.where(Trace.project_id.in_(project_ids))
     if project_slug:
         stmt = stmt.where(Project.slug == project_slug)
+    if environment:
+        stmt = stmt.where(Environment.name == environment)
     if status:
         stmt = stmt.where(Trace.status == status)
     if q:
@@ -80,12 +87,12 @@ def list_traces(
     col = SORTABLE.get(sort, Trace.started_at)
     stmt = stmt.order_by(col.asc() if order == "asc" else col.desc(), Trace.id)
     rows = session.execute(stmt.limit(limit).offset(offset)).all()
-    return total, [(r[0], r[1]) for r in rows]
+    return total, [(r[0], r[1], r[2]) for r in rows]
 
 
-def trace_to_dict(t: Trace, project_slug: str | None = None) -> dict[str, Any]:
+def trace_to_dict(t: Trace, project_slug: str | None = None, environment: str | None = None) -> dict[str, Any]:
     return {
-        "id": t.id, "project_id": t.project_id, "project": project_slug, "environment": None,
+        "id": t.id, "project_id": t.project_id, "project": project_slug, "environment": environment,
         "name": t.name, "status": t.status, "started_at": t.started_at, "ended_at": t.ended_at,
         "duration_ms": t.duration_ms, "metadata": t.meta or {}, "tags": t.tags or [],
         "span_count": t.span_count, "error_count": t.error_count, "total_tokens": t.total_tokens,

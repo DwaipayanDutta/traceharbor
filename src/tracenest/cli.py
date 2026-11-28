@@ -281,10 +281,10 @@ def traces_list(project: Annotated[str | None, typer.Option()] = None,
     with db.session() as session:
         total, rows = tracing.list_traces(session, project_slug=project, status=status, limit=limit)
         if as_json:
-            typer.echo(json.dumps([tracing.trace_to_dict(t, s) for t, s in rows], default=str, indent=2))
+            typer.echo(json.dumps([tracing.trace_to_dict(t, s, e) for t, s, e in rows], default=str, indent=2))
             return
         typer.echo(f"{'TRACE ID':<34} {'NAME':<28} {'STATUS':<9} {'DUR(ms)':>9} {'SPANS':>5} {'ERR':>3}")
-        for t, _slug in rows:
+        for t, _slug, _env in rows:
             dur = f"{t.duration_ms:.1f}" if t.duration_ms is not None else "-"
             typer.echo(f"{t.id:<34} {t.name[:27]:<28} {t.status:<9} {dur:>9} {t.span_count:>5} {t.error_count:>3}")
         typer.echo(f"\n{len(rows)} of {total} traces")

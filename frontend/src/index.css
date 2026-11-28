@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; --bg: 11 13 16; --panel: 18 22 27; --raised: 26 31 38; --line: 38 45 54; --fg: 230 232 235; --muted: 139 148 161; --accent: 122 162 247; --ok: 74 222 128; --err: 248 113 113; --warn: 251 191 36; }
+:root[data-theme="light"] { color-scheme: light; --bg: 250 250 250; --panel: 255 255 255; --raised: 244 245 247; --line: 227 230 234; --fg: 21 24 28; --muted: 102 112 133; --accent: 59 99 214; --ok: 22 163 74; --err: 220 38 38; --warn: 180 83 9; }
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-fg text-[13px] antialiased; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; }
+.react-flow__attribution { display: none; }
+.react-flow { --xy-background-color: transparent; --xy-edge-stroke: rgb(var(--muted)); }
+.react-flow__controls-button { background: rgb(var(--panel)); color: rgb(var(--fg)); border-bottom: 1px solid rgb(var(--line)); }
+.react-flow__minimap { background: rgb(var(--panel)); }
+
+@layer components {
+  .btn { @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1 text-[13px] hover:bg-raised disabled:opacity-40 disabled:hover:bg-panel; }
+  .btn-ghost { @apply inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px] text-muted hover:bg-raised hover:text-fg; }
+  .field { @apply rounded-md border border-line bg-panel px-2 py-1 text-[13px] outline-none focus:border-accent; }
+  .th { @apply px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted; }
+  .td { @apply px-3 py-2 align-top; }
+}

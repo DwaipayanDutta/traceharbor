@@ -1,0 +1,52 @@
+import type {
+  AgentRow, ApiKeyRow, Facets, Graph, Health, ModelRow, Overview, Page, Project, SeriesPoint, ServerSettings,
+  SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow, TraceRow,
+} from "../types";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, init);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { msg = (await r.json()).error?.message ?? msg; } catch { /* non-JSON error */ }
+    throw new ApiError(r.status, msg);
+  }
+  if (r.status === 204) return undefined as T;
+  return r.json() as Promise<T>;
+}
+
+export const qs = (o: Record<string, string | number | boolean | null | undefined>): string => {
+  const p = new URLSearchParams();
+  Object.entries(o).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "") p.set(k, String(v)); });
+  return p.toString();
+};
+
+const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const api = {
+  health: () => call<Health>("/api/v1/health"),
+  facets: (project?: string) => call<Facets>(`/api/v1/stats/facets?${qs({ project })}`),
+  overview: (q: string) => call<Overview>(`/api/v1/stats/overview?${q}`),
+  timeseries: (q: string) => call<{ items: SeriesPoint[] }>(`/api/v1/stats/timeseries?${q}`),
+  tools: (q: string) => call<{ items: ToolRow[] }>(`/api/v1/stats/tools?${q}`),
+  toolDetail: (name: string, q: string) => call<ToolDetail>(`/api/v1/stats/tools/detail?${qs({ name })}&${q}`),
+  models: (q: string) => call<{ items: ModelRow[] }>(`/api/v1/stats/models?${q}`),
+  agents: (q: string) => call<{ items: AgentRow[] }>(`/api/v1/stats/agents?${q}`),
+  traces: (q: string) => call<Page<TraceRow>>(`/api/v1/traces?${q}`),
+  trace: (id: string) => call<TraceRow>(`/api/v1/traces/${id}`),
+  spans: (id: string) => call<{ items: SpanRow[] }>(`/api/v1/traces/${id}/spans?limit=10000`),
+  span: (id: string, sid: string) => call<SpanDetail>(`/api/v1/traces/${id}/spans/${sid}`),
+  graph: (id: string) => call<Graph>(`/api/v1/traces/${id}/graph`),
+  timeline: (id: string) => call<Timeline>(`/api/v1/traces/${id}/timeline`),
+  deleteTrace: (id: string) => call<void>(`/api/v1/traces/${id}`, { method: "DELETE" }),
+  exportUrl: (id: string) => `/api/v1/traces/${id}/export`,
+  settings: () => call<ServerSettings>("/api/v1/settings"),
+  patchSettings: (body: unknown) => call<ServerSettings>("/api/v1/settings", json("PATCH", body)),
+  projects: () => call<Page<Project>>("/api/v1/projects?limit=200"),
+  apiKeys: (pid: string) => call<{ items: ApiKeyRow[] }>(`/api/v1/projects/${pid}/api-keys`),
+  createKey: (pid: string, scopes: string[]) => call<{ id: string; key: string }>(`/api/v1/projects/${pid}/api-keys`, json("POST", { scopes })),
+  revokeKey: (pid: string, kid: string) => call<void>(`/api/v1/projects/${pid}/api-keys/${kid}`, { method: "DELETE" }),
+};

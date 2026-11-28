@@ -16,7 +16,7 @@ from tracenest._version import __version__
 from tracenest.api.bus import EventBus
 from tracenest.api.errors import install_handlers
 from tracenest.api.middleware import RequestContextMiddleware
-from tracenest.api.routes import ingest, projects, settings, stream, system, traces
+from tracenest.api.routes import ingest, projects, settings, stats, stream, system, traces
 from tracenest.artifacts.store import ArtifactStore
 from tracenest.config import Settings, load_settings
 from tracenest.core.ingestion import IngestionService, get_or_create_project
@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None, *, shutdown_token: str | None =
     app.state.settings = settings
     app.add_middleware(RequestContextMiddleware, max_request_bytes_getter=lambda: settings.max_request_bytes)
     install_handlers(app)
-    for r in (system.router, projects.router, ingest.router, traces.router, settings_router(), stream.router):
+    for r in (system.router, projects.router, ingest.router, traces.router, stats.router, settings_router(), stream.router):
         app.include_router(r)
 
     dist = dist_dir()

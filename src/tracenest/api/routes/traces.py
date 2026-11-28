@@ -16,7 +16,7 @@ from tracenest.core import tracing
 from tracenest.core.graph import build_graph, build_timeline
 from tracenest.core.ingestion import get_or_create_project
 from tracenest.schemas.api import TraceCreate
-from tracenest.storage.models import Project, Span, SpanEvent, Trace, utcnow
+from tracenest.storage.models import Environment, Project, Span, SpanEvent, Trace, utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["traces"])
 
@@ -32,7 +32,7 @@ def _own_trace(session, principal, trace_id: str) -> Trace:  # type: ignore[no-u
 @router.get("/traces", dependencies=[require("read")])
 def list_traces(
     session: SessionDep, principal: PrincipalDep,
-    project: str | None = None, status: str | None = Query(None, pattern="^(running|ok|error|cancelled)$"),
+    project: str | None = None, environment: str | None = None, status: str | None = Query(None, pattern="^(running|ok|error|cancelled)$"),
     q: str | None = Query(None, max_length=200), agent: str | None = None, model: str | None = None,
     tool: str | None = None, tag: str | None = None, has_error: bool | None = None,
     min_duration_ms: float | None = Query(None, ge=0), max_duration_ms: float | None = Query(None, ge=0),
@@ -42,14 +42,14 @@ def list_traces(
     limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
 ) -> dict:
     total, rows = tracing.list_traces(
-        session, project_ids=principal.visible_project_ids, project_slug=project, status=status, q=q,
+        session, project_ids=principal.visible_project_ids, project_slug=project, environment=environment, status=status, q=q,
         agent=agent, model=model, tool=tool, tag=tag, has_error=has_error, min_duration_ms=min_duration_ms,
         max_duration_ms=max_duration_ms, started_after=started_after, started_before=started_before,
         sort=sort, order=order, limit=limit, offset=offset,
     )
     return {"total": total, "limit": limit, "offset": offset,
             "next_offset": offset + limit if offset + limit < total else None,
-            "items": [tracing.trace_to_dict(t, slug) for t, slug in rows]}
+            "items": [tracing.trace_to_dict(t, slug, env) for t, slug, env in rows]}
 
 
 @router.post("/traces", status_code=201, dependencies=[require("ingest")])
@@ -80,7 +80,8 @@ def create_trace(body: TraceCreate, session: SessionDep, principal: PrincipalDep
 def get_trace(trace_id: str, session: SessionDep, principal: PrincipalDep) -> dict:
     t = _own_trace(session, principal, trace_id)
     slug = session.scalar(select(Project.slug).where(Project.id == t.project_id))
-    return tracing.trace_to_dict(t, slug)
+    env = session.scalar(select(Environment.name).where(Environment.id == t.environment_id))
+    return tracing.trace_to_dict(t, slug, env)
 
 
 @router.delete("/traces/{trace_id}", status_code=204)
