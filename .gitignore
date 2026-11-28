@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+tracenest-data/
+.tracenest/
+# NOTE: src/tracenest/web/dist/ is intentionally committed (bundled frontend).

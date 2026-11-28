@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tracenest"
+dynamic = ["version"]
+description = "Local-first observability, debugging and replay workbench for AI agents."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "TraceNest contributors" }]
+keywords = ["ai-agents", "observability", "llm", "tracing", "debugging", "opentelemetry"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Debuggers",
+]
+# NOTE: the SDK itself only uses the standard library. These runtime
+# dependencies are needed by the local server and CLI.
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "typer>=0.12",
+  "pydantic>=2.7",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+]
+
+[project.optional-dependencies]
+langgraph = ["langgraph>=0.2"]
+langchain = ["langchain-core>=0.3"]
+crewai = ["crewai>=0.80"]
+opentelemetry = ["opentelemetry-api>=1.25"]
+postgres = ["psycopg[binary]>=3.1"]
+all = ["tracenest[langgraph,langchain,crewai,opentelemetry,postgres]"]
+
+[project.scripts]
+tracenest = "tracenest.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/DwaipayanDutta/TraceNest"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27", "ruff>=0.5", "mypy>=1.10", "build>=1.2"]
+
+[tool.hatch.version]
+path = "src/tracenest/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tracenest"]
+artifacts = ["src/tracenest/web/dist/**", "src/tracenest/storage/migrations/**"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "examples", "frontend/src", "frontend/package.json", "frontend/index.html", "frontend/vite.config.ts", "frontend/tsconfig.json", "README.md", "LICENSE", "CHANGELOG.md", "scripts"]
+artifacts = ["src/tracenest/web/dist/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "B008", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501"]
+"examples/**" = ["S"]
+"scripts/**" = ["S"]
+"src/tracenest/storage/migrations/**" = ["E501", "I001"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true

@@ -1,0 +1,19 @@
+# REST API v1
+
+Interactive docs: `/docs`; schema: `/api/v1/openapi.json`. Errors: `{"error": {"code", "message", "request_id", "details"}}`.
+Every response carries `X-Request-ID`.
+
+Implemented: `GET /health`, `GET /api/v1/{health,version}`; projects (`GET/POST /projects`, `GET/PATCH /projects/{id|slug}`, API keys under `/projects/{id}/api-keys`);
+`POST /ingest/events`; `GET/POST /traces`, `GET/DELETE /traces/{id}`, `/traces/{id}/{spans,spans/{span_id},graph,timeline,export}`; `POST /import`; `GET/PATCH /settings`; `GET /stream` (SSE).
+List filters: `project,status,q,agent,model,tool,tag,has_error,min/max_duration_ms,started_after/before,sort,order,limit(<=500),offset`.
+
+Not implemented yet (later phases): replays, evaluations, datasets, experiments endpoints.
+
+## Ingestion contract (schema_version "1")
+```json
+{"schema_version":"1","project":"my-agent","environment":"dev","events":[
+ {"event_id":"<8-64 chars, stable>","type":"span.start|span.end|span.event|trace.start|trace.end",
+  "trace_id":"...","span_id":"...","timestamp":"ISO-8601","data":{...}}]}
+```
+Duplicates (same `event_id`) are ignored; invalid events are returned in `rejected` without failing the batch; unknown fields are preserved.
+Limits: `max_request_bytes` (10 MB), `max_payload_bytes` per payload (2 MB, stored as a truncation marker beyond that).

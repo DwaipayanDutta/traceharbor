@@ -1,0 +1,2 @@
+# ADR 0006: Replay safety (design only; not implemented)
+Status: accepted for Phase 5. Modes: playback (default; reads stored events only, no execution), deterministic (re-run instrumented code with recorded LLM/tool responses as fixtures; missing fixture = explicit error), branch (override input/fixtures in a *child* replay; original trace immutable). External tools never run without explicit per-replay permission; every replay is audited and cancellable. No determinism claims when uncontrolled dependencies remain.
