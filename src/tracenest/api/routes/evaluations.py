@@ -136,25 +136,25 @@ def _experiment_out(session: SessionDep, exp: Experiment) -> ExperimentOut:
         if r.evaluation_id not in ev_cache:
             ev_cache[r.evaluation_id] = session.get(Evaluation, r.evaluation_id)
 
-    results_out = [_result_out(r, ev_cache.get(r.evaluation_id)) for r in results_rows]
+    results_out: list[EvaluationResultOut] = [_result_out(row, ev_cache.get(row.evaluation_id)) for row in results_rows]
 
     # Compute summary
     total = len(results_out)
-    pass_count = sum(1 for r in results_out if r.passed)
-    scores = [r.score for r in results_out if r.score is not None]
+    pass_count = sum(1 for ro in results_out if ro.passed)
+    scores = [ro.score for ro in results_out if ro.score is not None]
     avg_score = sum(scores) / len(scores) if scores else None
     by_ev: dict[str, dict[str, Any]] = {}
-    for r in results_out:
-        entry = by_ev.setdefault(r.evaluation_id, {
-            "name": r.evaluator_name,
-            "type": r.evaluator_type,
+    for ro in results_out:
+        entry = by_ev.setdefault(ro.evaluation_id, {
+            "name": ro.evaluator_name,
+            "type": ro.evaluator_type,
             "count": 0, "pass_count": 0, "scores": [],
         })
         entry["count"] += 1
-        if r.passed:
+        if ro.passed:
             entry["pass_count"] += 1
-        if r.score is not None:
-            entry["scores"].append(r.score)
+        if ro.score is not None:
+            entry["scores"].append(ro.score)
     by_ev_out = {
         eid: {
             "name": e["name"], "type": e["type"],

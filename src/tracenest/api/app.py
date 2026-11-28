@@ -16,7 +16,17 @@ from tracenest._version import __version__
 from tracenest.api.bus import EventBus
 from tracenest.api.errors import install_handlers
 from tracenest.api.middleware import RequestContextMiddleware
-from tracenest.api.routes import evaluations, ingest, projects, replays, settings, stats, stream, system, traces
+from tracenest.api.routes import (
+    evaluations,
+    ingest,
+    projects,
+    replays,
+    settings,
+    stats,
+    stream,
+    system,
+    traces,
+)
 from tracenest.artifacts.store import ArtifactStore
 from tracenest.config import Settings, load_settings
 from tracenest.core.ingestion import IngestionService, get_or_create_project

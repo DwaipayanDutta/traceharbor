@@ -1,5 +1,6 @@
 import type {
-  AgentRow, ApiKeyRow, Facets, Graph, Health, ModelRow, Overview, Page, Project, ReplayDiff, ReplayOut,
+  AgentRow, ApiKeyRow, DatasetItemOut, DatasetOut, EvaluationOut, ExperimentOut,
+  Facets, Graph, Health, ModelRow, Overview, Page, Project, ReplayDiff, ReplayOut,
   SeriesPoint, ServerSettings, SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow, TraceRow,
 } from "../types";
 
@@ -49,6 +50,33 @@ export const api = {
   apiKeys: (pid: string) => call<{ items: ApiKeyRow[] }>(`/api/v1/projects/${pid}/api-keys`),
   createKey: (pid: string, scopes: string[]) => call<{ id: string; key: string }>(`/api/v1/projects/${pid}/api-keys`, json("POST", { scopes })),
   revokeKey: (pid: string, kid: string) => call<void>(`/api/v1/projects/${pid}/api-keys/${kid}`, { method: "DELETE" }),
+  // Evaluation
+  createEvaluator: (body: { name: string; evaluator_type: string; configuration?: Record<string, unknown> }) =>
+    call<EvaluationOut>("/api/v1/evaluations", json("POST", body)),
+  listEvaluators: (limit = 100) =>
+    call<{ total: number; limit: number; offset: number; items: EvaluationOut[] }>(
+      `/api/v1/evaluations?${qs({ limit })}`
+    ),
+  getEvaluator: (id: string) => call<EvaluationOut>(`/api/v1/evaluations/${id}`),
+  deleteEvaluator: (id: string) => call<void>(`/api/v1/evaluations/${id}`, { method: "DELETE" }),
+  createDataset: (body: { name: string; items?: { input: unknown; expected_output?: unknown; metadata?: Record<string, unknown> }[] }) =>
+    call<DatasetOut>("/api/v1/datasets", json("POST", body)),
+  listDatasets: (limit = 100) =>
+    call<{ total: number; limit: number; offset: number; items: DatasetOut[] }>(
+      `/api/v1/datasets?${qs({ limit })}`
+    ),
+  getDataset: (id: string) => call<DatasetOut>(`/api/v1/datasets/${id}`),
+  addDatasetItem: (id: string, body: { input: unknown; expected_output?: unknown }) =>
+    call<DatasetItemOut>(`/api/v1/datasets/${id}/items`, json("POST", body)),
+  deleteDataset: (id: string) => call<void>(`/api/v1/datasets/${id}`, { method: "DELETE" }),
+  createExperiment: (body: { name: string; dataset_id: string; evaluator_ids: string[]; trace_ids?: string[]; configuration?: Record<string, unknown> }) =>
+    call<ExperimentOut>("/api/v1/experiments", json("POST", body)),
+  listExperiments: (dataset_id?: string, limit = 50) =>
+    call<{ total: number; limit: number; offset: number; items: { id: string; name: string; dataset_id: string; status: string; created_at: string }[] }>(
+      `/api/v1/experiments?${qs({ dataset_id, limit })}`
+    ),
+  getExperiment: (id: string) => call<ExperimentOut>(`/api/v1/experiments/${id}`),
+
   // Replay
   createReplay: (body: { source_trace_id: string; mode: string; overrides?: unknown[]; configuration?: Record<string, unknown> }) =>
     call<ReplayOut>("/api/v1/replays", json("POST", body)),

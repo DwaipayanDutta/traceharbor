@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, BarChart3, GitBranch, GitFork, LayoutDashboard, List, Moon, Settings as Cog, Sun, Wrench } from "lucide-react";
+import { Activity, BarChart3, FlaskConical, GitBranch, GitFork, LayoutDashboard, List, Moon, Settings as Cog, Sun, Wrench } from "lucide-react";
 import { api } from "../lib/api";
 import { useHotkeys, useLive, useScope, useTheme } from "../hooks/useApp";
 import type { Range } from "../lib/format";
@@ -12,6 +12,7 @@ const NAV = [
   { to: "/tools", label: "Tools", icon: Wrench },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/replay", label: "Replay Lab", icon: GitFork },
+  { to: "/eval", label: "Eval Studio", icon: FlaskConical },
   { to: "/settings", label: "Settings", icon: Cog },
 ];
 
@@ -57,7 +58,7 @@ export default function Layout() {
           <button className="btn-ghost -ml-1.5" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">
             {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}{theme === "dark" ? "Light theme" : "Dark theme"}
           </button>
-          <div>Keys: <kbd>/</kbd> search, <kbd>g</kbd> then <kbd>o t g l a r s</kbd></div>
+          <div>Keys: <kbd>/</kbd> search, <kbd>g</kbd> then <kbd>o t g l a r e s</kbd></div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-auto p-4"><Outlet /></main>

@@ -49,6 +49,35 @@ export interface ServerSettings {
 export interface Project { id: string; name: string; slug: string; description: string | null }
 export interface ApiKeyRow { id: string; label: string | null; scopes: string[]; created_at: string; revoked_at: string | null }
 
+// Evaluation
+export interface EvaluationOut {
+  id: string; project_id: string; name: string; evaluator_type: string;
+  configuration: Record<string, unknown>; created_at: string;
+}
+export interface DatasetItemOut {
+  id: string; input: unknown; expected_output: unknown; metadata: Record<string, unknown>;
+}
+export interface DatasetOut {
+  id: string; project_id: string; name: string; version: number;
+  created_at: string; item_count: number; items: DatasetItemOut[];
+}
+export interface EvaluationResultOut {
+  id: string; evaluation_id: string; evaluator_name: string; evaluator_type: string;
+  trace_id: string | null; dataset_item_id: string | null;
+  score: number | null; passed: boolean; reason: string;
+  details: Record<string, unknown>; created_at: string;
+}
+export interface ExperimentSummary {
+  total_results: number; pass_count: number; fail_count: number;
+  avg_score: number | null;
+  by_evaluator: Record<string, { name: string; type: string; count: number; pass_rate: number; avg_score: number | null }>;
+}
+export interface ExperimentOut {
+  id: string; dataset_id: string; name: string;
+  configuration: Record<string, unknown>; status: string;
+  created_at: string; results: EvaluationResultOut[]; summary: ExperimentSummary | null;
+}
+
 // Replay
 export interface ReplayOut {
   id: string; source_trace_id: string; mode: string; status: string;

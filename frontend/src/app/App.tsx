@@ -8,6 +8,7 @@ import TraceDetail from "../features/traces/TraceDetail";
 import GraphPage from "../features/traces/GraphPage";
 import Tools from "../features/tools/Tools";
 import ReplayLab from "../features/replay/ReplayLab";
+import EvaluationStudio from "../features/evaluation/EvaluationStudio";
 const Analytics = lazy(() => import("../features/analytics/Analytics")); // recharts is only loaded when needed
 import Settings from "../features/settings/Settings";
 
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="tools" element={<Tools />} />
         <Route path="analytics" element={<Suspense fallback={<Loading />}><Analytics /></Suspense>} />
         <Route path="replay" element={<ReplayLab />} />
+        <Route path="eval" element={<EvaluationStudio />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<div className="py-10 text-center text-muted">Page not found</div>} />
       </Route>
