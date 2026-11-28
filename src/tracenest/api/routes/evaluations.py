@@ -29,6 +29,7 @@ from tracenest.storage.models import (
     EvaluationDataset,
     EvaluationResult,
     Experiment,
+    Project,
 )
 
 router = APIRouter(tags=["evaluation"])
@@ -54,10 +55,17 @@ def _own_project_id(principal: PrincipalDep) -> str:
     return vis[0]
 
 
-def _project_id_for(principal: PrincipalDep, project_id: str | None) -> str:
+def _project_id_for(session: SessionDep, principal: PrincipalDep, project_id: str | None) -> str:
     vis = principal.visible_project_ids
     if vis is None:
-        return project_id or "default"
+        # Admin path: resolve project by ID or slug; fall back to default slug.
+        slug_or_id = project_id or "default"
+        p = session.get(Project, slug_or_id) or session.scalar(
+            select(Project).where(Project.slug == slug_or_id)
+        )
+        if p is None:
+            raise ApiError(404, "not_found", f"Project {slug_or_id!r} not found")
+        return p.id
     if project_id and project_id not in vis:
         raise ApiError(403, "forbidden", "Cannot access that project")
     return vis[0]
@@ -221,7 +229,7 @@ def create_evaluator(
     project_id: str | None = None,
 ) -> EvaluationOut:
     """Create a named evaluator configuration."""
-    pid = _project_id_for(principal, project_id)
+    pid = _project_id_for(session, principal, project_id)
     ev = Evaluation(
         project_id=pid,
         name=body.name,
@@ -274,7 +282,7 @@ def create_dataset(
     project_id: str | None = None,
 ) -> DatasetOut:
     """Create a dataset with an optional initial set of items."""
-    pid = _project_id_for(principal, project_id)
+    pid = _project_id_for(session, principal, project_id)
     ds = EvaluationDataset(project_id=pid, name=body.name)
     session.add(ds)
     session.flush()
