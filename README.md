@@ -3,7 +3,7 @@
 # #The Agent Stack
 ### ELECTRIC OBSERVABILITY &nbsp;·&nbsp; VOL. 01
 
-![TraceNest Poster](watermarked_img_7307140424136234892.png)
+![TraceNest Poster](tracenest_poster.png)
 
 `TRACE / 001` &nbsp; `LOCAL-FIRST WORKBENCH` &nbsp; `ALPHA · v0.2.0`
 
