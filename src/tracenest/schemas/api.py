@@ -169,3 +169,105 @@ class ReplayDiff(BaseModel):
     mode: str
     replay_trace_id: str | None
     spans: list[SpanDiff]
+
+
+# ---------------------------------------------------------------------------
+# Evaluation
+# ---------------------------------------------------------------------------
+
+EVALUATOR_TYPE_PATTERN = (
+    "^(exact_match|contains|regex|json_schema|required_fields"
+    "|numeric_threshold|latency_threshold|tool_call_correctness"
+    "|custom_python|llm_judge)$"
+)
+
+
+class EvaluationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., min_length=1, max_length=128)
+    evaluator_type: str = Field(..., pattern=EVALUATOR_TYPE_PATTERN)
+    configuration: dict[str, Any] = Field(default_factory=dict)
+
+
+class EvaluationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    name: str
+    evaluator_type: str
+    configuration: dict[str, Any]
+    created_at: datetime
+
+
+class DatasetItemIn(BaseModel):
+    input: Any = Field(..., description="Input data for this evaluation item.")
+    expected_output: Any = Field(None, description="Expected output for comparison.")
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class DatasetItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    input: Any
+    expected_output: Any
+    metadata: dict[str, Any]
+
+
+class DatasetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., min_length=1, max_length=128)
+    items: list[DatasetItemIn] = Field(default_factory=list, max_length=10000)
+
+
+class DatasetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    name: str
+    version: int
+    created_at: datetime
+    item_count: int = 0
+    items: list[DatasetItemOut] = Field(default_factory=list)
+
+
+class ExperimentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., min_length=1, max_length=128)
+    dataset_id: str = Field(..., min_length=1, max_length=32)
+    evaluator_ids: list[str] = Field(..., min_length=1, max_length=50)
+    trace_ids: list[str] = Field(default_factory=list, max_length=10000)
+    configuration: dict[str, Any] = Field(default_factory=dict)
+
+
+class EvaluationResultOut(BaseModel):
+    id: str
+    evaluation_id: str
+    evaluator_name: str
+    evaluator_type: str
+    trace_id: str | None
+    dataset_item_id: str | None
+    score: float | None
+    passed: bool
+    reason: str
+    details: dict[str, Any]
+    created_at: datetime
+
+
+class ExperimentSummary(BaseModel):
+    total_results: int
+    pass_count: int
+    fail_count: int
+    avg_score: float | None
+    by_evaluator: dict[str, dict[str, Any]]
+
+
+class ExperimentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    dataset_id: str
+    name: str
+    configuration: dict[str, Any]
+    status: str
+    created_at: datetime
+    results: list[EvaluationResultOut] = Field(default_factory=list)
+    summary: ExperimentSummary | None = None
