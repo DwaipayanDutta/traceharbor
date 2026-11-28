@@ -229,6 +229,11 @@ def create_evaluator(
     project_id: str | None = None,
 ) -> EvaluationOut:
     """Create a named evaluator configuration."""
+    config_error = eval_engine.validate_evaluator_config(
+        body.evaluator_type, body.configuration
+    )
+    if config_error:
+        raise ApiError(422, "validation_error", config_error)
     pid = _project_id_for(session, principal, project_id)
     ev = Evaluation(
         project_id=pid,

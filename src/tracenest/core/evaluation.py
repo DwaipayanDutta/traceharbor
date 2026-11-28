@@ -235,27 +235,18 @@ def _tool_call_correctness(config: dict[str, Any], ctx: dict[str, Any]) -> EvalS
     )
 
 
-_CUSTOM_PYTHON_SAFE_BUILTINS: dict[str, Any] = {
-    "abs": abs, "all": all, "any": any, "bool": bool, "dict": dict,
-    "float": float, "int": int, "isinstance": isinstance, "len": len,
-    "list": list, "max": max, "min": min, "round": round, "set": set,
-    "sorted": sorted, "str": str, "sum": sum, "tuple": tuple,
-    "zip": zip, "enumerate": enumerate, "range": range,
-    "True": True, "False": False, "None": None, "json": json,
-}
+_CUSTOM_PYTHON_DISABLED_REASON = (
+    "custom_python evaluator is disabled. "
+    "Restricting __builtins__ is not a security sandbox: "
+    "arbitrary Python execution requires process-level isolation "
+    "(separate process, time/memory/filesystem/network limits) "
+    "that is not yet implemented. "
+    "Use a different evaluator type (exact_match, contains, regex, etc.)."
+)
 
 
 def _custom_python(config: dict[str, Any], ctx: dict[str, Any]) -> EvalScore:
-    code = str(config.get("code", "score = 0.0\npassed = False\nreason = 'no code'"))
-    local_vars: dict[str, Any] = {**ctx, "score": 0.0, "passed": False, "reason": ""}
-    try:
-        exec(code, {"__builtins__": _CUSTOM_PYTHON_SAFE_BUILTINS}, local_vars)  # noqa: S102
-    except Exception as exc:
-        return EvalScore(0.0, False, f"custom_python error: {exc}")
-    score = max(0.0, min(1.0, float(local_vars.get("score", 0.0))))
-    passed = bool(local_vars.get("passed", score >= 0.5))
-    reason = str(local_vars.get("reason", "") or f"custom: score={score:.3f}")
-    return EvalScore(score, passed, reason)
+    return EvalScore(0.0, False, _CUSTOM_PYTHON_DISABLED_REASON)
 
 
 def _llm_judge(config: dict[str, Any], ctx: dict[str, Any]) -> EvalScore:
@@ -318,6 +309,32 @@ _EVALUATORS: dict[str, Any] = {
 }
 
 EVALUATOR_TYPES: frozenset[str] = frozenset(_EVALUATORS)
+
+# Keys that must be present in the evaluator configuration at creation time.
+_REQUIRED_CONFIG_KEYS: dict[str, list[str]] = {
+    "exact_match": [],
+    "contains": ["substring"],
+    "regex": ["pattern"],
+    "json_schema": ["schema"],
+    "required_fields": ["fields"],
+    "numeric_threshold": [],
+    "latency_threshold": [],
+    "tool_call_correctness": [],
+    "custom_python": ["code"],
+    "llm_judge": [],
+}
+
+
+def validate_evaluator_config(evaluator_type: str, config: dict[str, Any]) -> str | None:
+    """Return an error message if config is missing required keys, else None."""
+    required = _REQUIRED_CONFIG_KEYS.get(evaluator_type, [])
+    missing = [k for k in required if k not in config]
+    if missing:
+        return (
+            f"evaluator_type {evaluator_type!r} requires config "
+            f"key(s): {missing}"
+        )
+    return None
 
 
 def run_evaluation(evaluator_type: str, config: dict[str, Any], ctx: dict[str, Any]) -> EvalScore:

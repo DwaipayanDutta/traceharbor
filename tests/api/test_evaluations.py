@@ -102,6 +102,56 @@ def test_invalid_evaluator_type_rejected(client: TestClient) -> None:
     assert r.status_code == 422
 
 
+def test_evaluator_config_missing_required_key(client: TestClient) -> None:
+    """Creating an evaluator without its required config key must return 422."""
+    r = client.post("/api/v1/evaluations", json={
+        "name": "missing-pattern",
+        "evaluator_type": "regex",
+        "configuration": {},  # 'pattern' required
+    })
+    assert r.status_code == 422
+    assert "pattern" in r.json()["error"]["message"]
+
+
+def test_evaluator_config_contains_missing_substring(client: TestClient) -> None:
+    r = client.post("/api/v1/evaluations", json={
+        "name": "missing-substring",
+        "evaluator_type": "contains",
+        "configuration": {},  # 'substring' required
+    })
+    assert r.status_code == 422
+    assert "substring" in r.json()["error"]["message"]
+
+
+def test_evaluator_config_valid_is_accepted(client: TestClient) -> None:
+    r = client.post("/api/v1/evaluations", json={
+        "name": "valid-regex",
+        "evaluator_type": "regex",
+        "configuration": {"pattern": r"\d+"},
+    })
+    assert r.status_code == 201
+
+
+def test_custom_python_config_accepted_but_execution_disabled(client: TestClient) -> None:
+    """Creating custom_python with 'code' key succeeds; execution returns disabled error."""
+    ev_id = _make_evaluator(client, "custom_python", {"code": "score=1.0\npassed=True\nreason='ok'"})
+    # Verify it was created successfully
+    r = client.get(f"/api/v1/evaluations/{ev_id}")
+    assert r.status_code == 200
+    assert r.json()["evaluator_type"] == "custom_python"
+
+
+def test_custom_python_config_missing_code_rejected(client: TestClient) -> None:
+    """custom_python without 'code' key must be rejected at creation."""
+    r = client.post("/api/v1/evaluations", json={
+        "name": "no-code",
+        "evaluator_type": "custom_python",
+        "configuration": {},  # 'code' required
+    })
+    assert r.status_code == 422
+    assert "code" in r.json()["error"]["message"]
+
+
 # ---------------------------------------------------------------------------
 # Dataset CRUD
 # ---------------------------------------------------------------------------
@@ -230,9 +280,10 @@ def test_experiment_tool_call_correctness(client: TestClient) -> None:
     assert result["passed"] is True
 
 
-def test_experiment_custom_python(client: TestClient) -> None:
+def test_experiment_custom_python_is_disabled(client: TestClient) -> None:
+    """custom_python evaluator is disabled; experiment result must be failed with explanation."""
     ev_id = _make_evaluator(client, "custom_python", {
-        "code": "score = 1.0 if expected_output == '4' else 0.0\npassed = score > 0\nreason = 'custom check'"
+        "code": "score = 1.0\npassed = True\nreason = 'custom check'"
     })
     ds_id = _make_dataset(client, [{"input": "What is 2+2?", "expected_output": "4"}])
     r = client.post("/api/v1/experiments", json={
@@ -242,8 +293,10 @@ def test_experiment_custom_python(client: TestClient) -> None:
     })
     assert r.status_code == 201
     data = r.json()
-    assert data["results"][0]["passed"] is True
-    assert data["results"][0]["reason"] == "custom check"
+    result = data["results"][0]
+    assert result["passed"] is False
+    assert "disabled" in result["reason"].lower()
+    assert result["score"] == 0.0
 
 
 def test_experiment_summary_stats(client: TestClient) -> None:
