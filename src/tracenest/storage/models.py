@@ -189,6 +189,10 @@ class ReplaySession(Base):
     mode: Mapped[str] = mapped_column(String(16))  # playback | deterministic | branch
     status: Mapped[str] = mapped_column(String(16), default="pending")
     configuration: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Columns added in migration 0002
+    replay_trace_id: Mapped[str | None] = mapped_column(String(64))  # branch mode only
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 

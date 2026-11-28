@@ -9,7 +9,7 @@ def post(client, events, project="p1", **kw):
 
 def test_health_and_version(client):
     h = client.get("/api/v1/health").json()
-    assert h["service"] == "tracenest" and h["schema_revision"] == "0001"
+    assert h["service"] == "tracenest" and h["schema_revision"] == "0002"
     assert client.get("/health").status_code == 200
     assert client.get("/api/v1/version").json()["api"] == "v1"
     assert client.get("/api/v1/health").headers["x-request-id"]

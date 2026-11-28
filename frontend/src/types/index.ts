@@ -48,3 +48,21 @@ export interface ServerSettings {
 }
 export interface Project { id: string; name: string; slug: string; description: string | null }
 export interface ApiKeyRow { id: string; label: string | null; scopes: string[]; created_at: string; revoked_at: string | null }
+
+// Replay
+export interface ReplayOut {
+  id: string; source_trace_id: string; mode: string; status: string;
+  configuration: Record<string, unknown>; replay_trace_id: string | null;
+  result: Record<string, unknown> | null; error_message: string | null;
+  created_at: string; completed_at: string | null;
+}
+export interface SpanDiff {
+  source_span_id: string; branch_span_id: string; name: string; span_type: string;
+  orig_status: string | null; orig_duration_ms: number | null; orig_error_type: string | null;
+  branch_status: string | null; branch_duration_ms: number | null; branch_error_type: string | null;
+  input_changed: boolean; output_changed: boolean; override_applied: boolean;
+}
+export interface ReplayDiff {
+  replay_id: string; source_trace_id: string; mode: string;
+  replay_trace_id: string | null; spans: SpanDiff[];
+}

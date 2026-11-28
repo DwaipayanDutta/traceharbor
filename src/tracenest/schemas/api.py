@@ -97,3 +97,75 @@ class SettingsPatch(BaseModel):
     redaction: dict[str, Any] | None = None
     capture: dict[str, Any] | None = None
     log_level: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Replay
+# ---------------------------------------------------------------------------
+
+class SpanOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    span_id: str = Field(..., min_length=1, max_length=64)
+    override_type: str = Field(
+        ...,
+        description="input | output | tool_response | model_response",
+        pattern="^(input|output|tool_response|model_response)$",
+    )
+    value: Any = Field(..., description="Replacement value (JSON-serialisable).")
+
+
+class ReplayCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_trace_id: str = Field(..., min_length=1, max_length=64)
+    mode: str = Field(
+        "playback",
+        description="playback | branch | deterministic",
+        pattern="^(playback|branch|deterministic)$",
+    )
+    overrides: list[SpanOverride] = Field(
+        default_factory=list,
+        description="Span-level overrides (branch mode only).",
+        max_length=500,
+    )
+    configuration: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional mode-specific configuration snapshot.",
+    )
+
+
+class ReplayOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    source_trace_id: str
+    mode: str
+    status: str
+    configuration: dict[str, Any]
+    replay_trace_id: str | None
+    result: dict[str, Any] | None
+    error_message: str | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
+class SpanDiff(BaseModel):
+    source_span_id: str
+    branch_span_id: str
+    name: str
+    span_type: str
+    orig_status: str | None
+    orig_duration_ms: float | None
+    orig_error_type: str | None
+    branch_status: str | None
+    branch_duration_ms: float | None
+    branch_error_type: str | None
+    input_changed: bool
+    output_changed: bool
+    override_applied: bool
+
+
+class ReplayDiff(BaseModel):
+    replay_id: str
+    source_trace_id: str
+    mode: str
+    replay_trace_id: str | None
+    spans: list[SpanDiff]

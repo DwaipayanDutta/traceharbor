@@ -1,6 +1,6 @@
 import type {
-  AgentRow, ApiKeyRow, Facets, Graph, Health, ModelRow, Overview, Page, Project, SeriesPoint, ServerSettings,
-  SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow, TraceRow,
+  AgentRow, ApiKeyRow, Facets, Graph, Health, ModelRow, Overview, Page, Project, ReplayDiff, ReplayOut,
+  SeriesPoint, ServerSettings, SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow, TraceRow,
 } from "../types";
 
 export class ApiError extends Error {
@@ -49,4 +49,14 @@ export const api = {
   apiKeys: (pid: string) => call<{ items: ApiKeyRow[] }>(`/api/v1/projects/${pid}/api-keys`),
   createKey: (pid: string, scopes: string[]) => call<{ id: string; key: string }>(`/api/v1/projects/${pid}/api-keys`, json("POST", { scopes })),
   revokeKey: (pid: string, kid: string) => call<void>(`/api/v1/projects/${pid}/api-keys/${kid}`, { method: "DELETE" }),
+  // Replay
+  createReplay: (body: { source_trace_id: string; mode: string; overrides?: unknown[]; configuration?: Record<string, unknown> }) =>
+    call<ReplayOut>("/api/v1/replays", json("POST", body)),
+  listReplays: (source_trace_id?: string, limit = 50) =>
+    call<{ total: number; limit: number; offset: number; items: ReplayOut[] }>(
+      `/api/v1/replays?${qs({ source_trace_id, limit })}`
+    ),
+  getReplay: (id: string) => call<ReplayOut>(`/api/v1/replays/${id}`),
+  replayDiff: (id: string) => call<ReplayDiff>(`/api/v1/replays/${id}/diff`),
+  cancelReplay: (id: string) => call<ReplayOut>(`/api/v1/replays/${id}/cancel`, { method: "POST" }),
 };
