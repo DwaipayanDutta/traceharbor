@@ -3,6 +3,8 @@
 # #The Agent Stack
 ### ELECTRIC OBSERVABILITY &nbsp;·&nbsp; VOL. 01
 
+![TraceNest Poster](watermarked_img_7307140424136234892.png)
+
 `TRACE / 001` &nbsp; `LOCAL-FIRST WORKBENCH` &nbsp; `ALPHA · v0.2.0`
 
 <br/>
@@ -16,7 +18,7 @@
 
 <br/>
 
-[01 — Overview](#01--overview) &nbsp; / &nbsp; [02 — Install](#02--install--run) &nbsp; / &nbsp; [03 — Instrument](#03--instrument-an-agent) &nbsp; / &nbsp; [04 — CLI](#04--control-panel) &nbsp; / &nbsp; [05 — Privacy](#05--privacy) &nbsp; / &nbsp; [06 — Replay](#06--tracing--replay) &nbsp; / &nbsp; [07 — Architecture](#07--architecture) &nbsp; / &nbsp; [08 — Development](#08--development) &nbsp; / &nbsp; [09 — Roadmap](#09--roadmap)
+[01 — Overview](#01--what-works-today) &nbsp; / &nbsp; [02 — Install](#02--install--run) &nbsp; / &nbsp; [03 — Instrument](#03--instrument-an-agent) &nbsp; / &nbsp; [04 — CLI](#04--control-panel) &nbsp; / &nbsp; [05 — Privacy](#05--privacy) &nbsp; / &nbsp; [06 — Replay](#06--tracing--replay) &nbsp; / &nbsp; [07 — Architecture](#07--architecture) &nbsp; / &nbsp; [08 — Development](#08--development) &nbsp; / &nbsp; [09 — Roadmap](#09--roadmap)
 
 </div>
 
