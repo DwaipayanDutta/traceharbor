@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from tracenest.artifacts.store import ArtifactStore
@@ -50,12 +50,12 @@ class Filters:
         return c
 
 
-def _trace_join(stmt: Select[Any]) -> Select[Any]:
+def _trace_join(stmt: Any) -> Any:
     return stmt.join(Project, Project.id == Trace.project_id).outerjoin(
         Environment, Environment.id == Trace.environment_id)
 
 
-def _span_join(stmt: Select[Any]) -> Select[Any]:
+def _span_join(stmt: Any) -> Any:
     return _trace_join(stmt.join(Trace, Trace.id == Span.trace_id))
 
 
@@ -86,13 +86,20 @@ def _db_percentile(session: Session, conds: list[Any], p: float) -> float | None
     q = _trace_join(select(dur).select_from(Trace)).where(*conds, dur.is_not(None)).order_by(dur)
     a = session.scalar(q.limit(1).offset(lo))
     b = session.scalar(q.limit(1).offset(hi)) if hi != lo else a
+    if a is None or b is None:
+        return None
     return float(a + (b - a) * (k - lo))
 
 
 def overview(session: Session, f: Filters) -> dict[str, Any]:
     conds = f.conds()
-    counts = dict(session.execute(_trace_join(select(Trace.status, func.count()).select_from(Trace))
-                                  .where(*conds).group_by(Trace.status)).all())
+    counts: dict[str | None, int] = {
+        row[0]: row[1]
+        for row in session.execute(
+            _trace_join(select(Trace.status, func.count()).select_from(Trace))
+            .where(*conds).group_by(Trace.status)
+        )
+    }
     total = sum(counts.values())
     ok, err = counts.get("ok", 0), counts.get("error", 0)
     finished = total - counts.get("running", 0)

@@ -5,7 +5,7 @@
 
 ![TraceNest Poster](tracenest_poster.png)
 
-`TRACE / 001` &nbsp; `LOCAL-FIRST WORKBENCH` &nbsp; `ALPHA · v0.2.0`
+`TRACE / 001` &nbsp; `LOCAL-FIRST WORKBENCH` &nbsp; `ALPHA · v0.3.0`
 
 <br/>
 
@@ -40,7 +40,7 @@
 
 ## 01 / WHAT WORKS TODAY
 
-<sub>v0.2.0 &nbsp;·&nbsp; ALPHA &nbsp;·&nbsp; ROADMAP PHASES 0–2</sub>
+<sub>v0.3.0 &nbsp;·&nbsp; ALPHA &nbsp;·&nbsp; ROADMAP PHASES 0–3</sub>
 
 <table>
 <tr>
@@ -50,7 +50,7 @@
 
 `pip install` + `tracenest start` → local server + bundled React UI.
 
-Trace list · span tree · inspector · SSE live updates
+Trace list · span tree · inspector · execution graph · timeline · tool inspector · analytics · SSE live updates
 
 ### 01.02 &nbsp; PYTHON SDK
 
