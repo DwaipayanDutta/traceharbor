@@ -3,13 +3,13 @@
 # #The Agent Stack
 ### ELECTRIC OBSERVABILITY &nbsp;·&nbsp; VOL. 01
 
-![TraceNest Poster](tracenest_poster.png)
+![TraceHarbor Poster](traceharbor_poster.png)
 
 `TRACE / 001` &nbsp; `LOCAL-FIRST WORKBENCH` &nbsp; `ALPHA · v0.3.0`
 
 <br/>
 
-# TraceNest
+# TraceHarbor
 ### OBSERVE. DEBUG. REPLAY. EVALUATE.
 
 **The local-first debugging and replay workbench for AI agents.**
@@ -28,7 +28,7 @@
 
 > **A flight recorder for AI agents.**
 >
-> TraceNest captures what happened inside an AI agent run — nested spans, inputs, outputs,
+> TraceHarbor captures what happened inside an AI agent run — nested spans, inputs, outputs,
 > tools, models, tokens, errors and stack traces — stores it **on your machine**
 > (SQLite + local files) and presents it in a browser UI.
 >
@@ -105,9 +105,9 @@ OpenAPI at `/docs`
 <sub>GET THE WORKBENCH RUNNING LOCALLY</sub>
 
 ```bash
-pip install tracenest
-# From a wheel today:
-# pip install dist/tracenest-0.2.0-py3-none-any.whl
+pip install traceharbor
+# From a wheel:
+# pip install dist/traceharbor-0.3.0-py3-none-any.whl
 
 tracenest start
 # Opens http://127.0.0.1:7331
@@ -116,7 +116,7 @@ tracenest start
 ```text
 ╭─────────────────────────────────────────────╮
 │                                             │
-│   TraceNest is running!                     │
+│   TraceHarbor is running!                    │
 │                                             │
 │   Dashboard: http://127.0.0.1:7331          │
 │   Project:   default                        │
@@ -236,7 +236,7 @@ Payloads are stored as gzip artifacts with SHA-256 checksums.
 
 ### ◉ NO PHONING HOME
 
-TraceNest sends no telemetry anywhere and needs no external service.
+TraceHarbor sends no telemetry anywhere and needs no external service.
 
 </td>
 </tr>
@@ -263,7 +263,7 @@ Masks sensitive keys (`password`, `api_key`, `authorization`, …) and secret-lo
 
 ### ⚠ COLLECTION & INSPECTION ONLY
 
-TraceNest currently performs collection and inspection only.
+TraceHarbor currently performs collection and inspection only.
 
 Replay modes (playback, deterministic, branch) are designed in
 `docs/adr/0006-replay-safety.md` but are **not implemented yet** (Phase 5).
@@ -379,7 +379,7 @@ python scripts/verify_wheel.py
 
 ## LICENSE
 
-**MIT** &nbsp;·&nbsp; © TraceNest contributors
+**MIT** &nbsp;·&nbsp; © TraceHarbor contributors
 
 <br/>
 

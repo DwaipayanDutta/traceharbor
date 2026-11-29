@@ -43,7 +43,7 @@ export default function Layout() {
   return (
     <div className="flex h-full">
       <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-panel">
-        <div className="px-4 py-3"><div className="text-sm font-semibold">TraceNest</div><div className="text-[11px] text-muted">Observe. Debug. Replay. Evaluate.</div></div>
+        <div className="px-4 py-3"><div className="text-sm font-semibold">TraceHarbor</div><div className="text-[11px] text-muted">Observe. Debug. Replay. Evaluate.</div></div>
         <nav className="flex-1 space-y-0.5 px-2">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-2 rounded-md px-2.5 py-1.5 ${isActive ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised hover:text-fg"}`}>

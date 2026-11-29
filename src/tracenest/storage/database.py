@@ -101,7 +101,7 @@ class Database:
             problem = sqlite_integrity_problem(settings.data_dir / "tracenest.db")
             if problem:
                 raise DatabaseError(
-                    f"The TraceNest database appears to be corrupt ({problem}). "
+                    f"The TraceHarbor database appears to be corrupt ({problem}). "
                     "Run `tracenest doctor` for details; restore from a backup or move "
                     f"{settings.data_dir / 'tracenest.db'} aside to start fresh."
                 )

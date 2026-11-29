@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to TraceNest are documented here.
+All notable changes to TraceHarbor are documented here.
 
 ## [0.3.0] — 2026-Q4
 

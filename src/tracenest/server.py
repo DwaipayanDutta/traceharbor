@@ -38,7 +38,7 @@ def port_in_use(host: str, port: int) -> bool:
 
 
 def probe_health(host: str, port: int, timeout: float = 1.0) -> dict[str, Any] | None:
-    """Return /health JSON if a *TraceNest* server answers there, else None."""
+    """Return /health JSON if a *TraceHarbor* server answers there, else None."""
     h = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host  # noqa: S104
     h = f"[{h}]" if ":" in h else h
     try:
@@ -83,15 +83,15 @@ def running_instance(settings: Settings) -> tuple[dict[str, Any], dict[str, Any]
 def preflight(settings: Settings) -> None:
     if not settings.is_local_bind and not settings.allow_remote:
         raise ServerError(
-            f"Refusing to bind to non-local address '{settings.host}'. TraceNest listens on localhost "
+            f"Refusing to bind to non-local address '{settings.host}'. TraceHarbor listens on localhost "
             "by default. Pass --allow-remote to expose it (API keys are then required)."
         )
     run = running_instance(settings)
     if run:
-        raise ServerError(f"TraceNest is already running (pid {run[0]['pid']}) at {settings.url}")
+        raise ServerError(f"TraceHarbor is already running (pid {run[0]['pid']}) at {settings.url}")
     if port_in_use(settings.host, settings.port):
         other = probe_health(settings.host, settings.port)
-        who = "another TraceNest instance (different data dir)" if other else "another program"
+        who = "another TraceHarbor instance (different data dir)" if other else "another program"
         raise ServerError(
             f"Port {settings.port} is already in use by {who}. Choose another port with --port, "
             "or stop the other process."
@@ -126,7 +126,7 @@ def _open_browser_when_ready(settings: Settings) -> None:
 
 def banner(settings: Settings) -> str:
     return (
-        "\nTraceNest is running!\n\n"
+        "\nTraceHarbor is running!\n\n"
         f"Dashboard: {settings.url}\n"
         f"Project: {settings.default_project}\n"
         f"Storage: {settings.data_dir}\n"
@@ -167,15 +167,15 @@ def stop(settings: Settings, *, force: bool = False, timeout: float = 10.0) -> s
         other = probe_health(settings.host, settings.port)
         if other:
             raise ServerError(
-                f"A TraceNest server (pid {other.get('pid')}) answers on port {settings.port} but was not "
+                f"A TraceHarbor server (pid {other.get('pid')}) answers on port {settings.port} but was not "
                 "started by `tracenest start` for this data directory. Stop it with CTRL+C in its terminal."
             )
-        return "TraceNest is not running."
+        return "TraceHarbor is not running."
     host, port = info.get("host", settings.host), int(info.get("port", settings.port))
     health = probe_health(host, port)
     if not health or health.get("pid") != info["pid"]:
         settings.pid_file.unlink(missing_ok=True)
-        return "TraceNest is not running (removed a stale PID file)."
+        return "TraceHarbor is not running (removed a stale PID file)."
     # Graceful, authenticated HTTP shutdown (works on every OS, can't hit unrelated processes).
     h = f"[{host}]" if ":" in host else ("127.0.0.1" if host in ("0.0.0.0",) else host)  # noqa: S104
     req = urllib.request.Request(f"http://{h}:{port}/api/v1/admin/shutdown", method="POST",  # noqa: S310
@@ -188,15 +188,15 @@ def stop(settings: Settings, *, force: bool = False, timeout: float = 10.0) -> s
     while time.monotonic() < deadline:
         if not probe_health(host, port, 0.3):
             settings.pid_file.unlink(missing_ok=True)
-            return f"TraceNest stopped (pid {info['pid']})."
+            return f"TraceHarbor stopped (pid {info['pid']})."
         time.sleep(0.2)
     if force:
         again = probe_health(host, port)
         if again and again.get("pid") == info["pid"]:  # re-verify identity before signalling
             os.kill(info["pid"], signal.SIGTERM)
             settings.pid_file.unlink(missing_ok=True)
-            return f"TraceNest force-stopped (pid {info['pid']})."
-    raise ServerError("TraceNest did not stop in time. Retry with `tracenest stop --force`.")
+            return f"TraceHarbor force-stopped (pid {info['pid']})."
+    raise ServerError("TraceHarbor did not stop in time. Retry with `tracenest stop --force`.")
 
 
 def disk_free_mb(path: Path) -> float:

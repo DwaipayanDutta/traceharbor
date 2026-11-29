@@ -71,8 +71,8 @@ def main() -> None:
             "from tracenest import init, observe, flush\n"
             f"init(project='acceptance-test', endpoint='{url}', data_dir=r'{work / 'sdkbuf'}')\n"
             "@observe(name='sample-agent')\n"
-            "def sample_agent():\n    return 'Hello from TraceNest'\n"
-            "assert sample_agent() == 'Hello from TraceNest'\nassert flush(10)\n"
+            "def sample_agent():\n    return 'Hello from TraceHarbor'\n"
+            "assert sample_agent() == 'Hello from TraceHarbor'\nassert flush(10)\n"
         )
         run(py, "-c", sdk_code, cwd=str(work))
         traces = json.loads(get(url + "/api/v1/traces?project=acceptance-test"))

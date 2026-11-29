@@ -1,4 +1,4 @@
-"""TraceNest Python SDK (standard library only)."""
+"""TraceHarbor Python SDK (standard library only)."""
 
 from tracenest.sdk.client import Config, diagnostics, flush, init, shutdown
 from tracenest.sdk.context import SpanContext, get_current_span

@@ -16,13 +16,13 @@ def test_sdk_traces_reach_server_and_persist(live_server, tmp_path):
 
     @observe(name="sample-agent")
     def sample_agent():
-        return "Hello from TraceNest"
+        return "Hello from TraceHarbor"
 
     @observe(name="tool", span_type="tool")
     def failing():
         raise RuntimeError("tool exploded")
 
-    assert sample_agent() == "Hello from TraceNest"
+    assert sample_agent() == "Hello from TraceHarbor"
     try:
         with trace("wf"):
             failing()

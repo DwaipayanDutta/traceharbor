@@ -35,9 +35,9 @@ from tracenest.storage.database import Database
 
 log = logging.getLogger("tracenest.api")
 
-_FALLBACK = """<!doctype html><meta charset=utf-8><title>TraceNest</title>
+_FALLBACK = """<!doctype html><meta charset=utf-8><title>TraceHarbor</title>
 <body style="font:16px system-ui;background:#0b0d10;color:#e6e8eb;padding:3rem">
-<h1>TraceNest API is running</h1><p>The web UI bundle was not found in this installation.
+<h1>TraceHarbor API is running</h1><p>The web UI bundle was not found in this installation.
 The REST API is available at <a style=color:#7aa2f7 href=/docs>/docs</a>.</p></body>"""
 
 
@@ -74,7 +74,7 @@ def create_app(settings: Settings | None = None, *, shutdown_token: str | None =
             db.dispose()
 
     app = FastAPI(
-        title="TraceNest API", version=__version__, lifespan=lifespan,
+        title="TraceHarbor API", version=__version__, lifespan=lifespan,
         description="Local-first observability and replay API for AI agents.",
         docs_url="/docs", redoc_url=None, openapi_url="/api/v1/openapi.json",
     )

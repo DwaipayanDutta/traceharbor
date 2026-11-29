@@ -190,7 +190,7 @@ describe("Settings", () => {
     renderApp(<Settings />);
     expect(await screen.findByText("/home/u/.tracenest")).toBeInTheDocument();
     expect(screen.getByText(/never leaves this machine/)).toBeInTheDocument();
-    expect(screen.getAllByText(/pip install tracenest/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/pip install traceharbor/).length).toBeGreaterThan(0);
   });
   it("persists redaction and retention changes via PATCH", async () => {
     const r = routes();

@@ -11,3 +11,5 @@ node_modules/
 tracenest-data/
 .tracenest/
 # NOTE: src/tracenest/web/dist/ is intentionally committed (bundled frontend).
+!src/tracenest/web/dist/
+!src/tracenest/web/dist/**

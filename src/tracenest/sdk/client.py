@@ -56,7 +56,7 @@ class Config:
     tags: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
     # model -> {"input_per_1k": float, "output_per_1k": float}; cost is only
-    # estimated for models listed here. TraceNest ships no built-in prices.
+    # estimated for models listed here. TraceHarbor ships no built-in prices.
     pricing: dict[str, dict[str, float]] = field(default_factory=dict)
 
 

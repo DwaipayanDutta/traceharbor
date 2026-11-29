@@ -18,7 +18,7 @@ def get_settings(request: Request, principal: PrincipalDep) -> dict:
     d = s.public_dict()
     d["data_dir"] = str(s.data_dir)
     d["database"] = "sqlite" if s.is_sqlite else "external"
-    d["external_telemetry"] = False  # TraceNest never transmits telemetry
+    d["external_telemetry"] = False  # TraceHarbor never transmits telemetry
     return d
 
 

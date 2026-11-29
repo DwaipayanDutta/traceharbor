@@ -1,4 +1,4 @@
-"""Minimal TraceNest example - no API keys or network access needed.
+"""Minimal TraceHarbor example - no API keys or network access needed.
 
     tracenest start            # terminal 1
     python examples/basic-python/main.py   # terminal 2
@@ -49,7 +49,7 @@ async def main() -> None:
         with trace("failing_workflow"):
             await customer_lookup("missing")
     except KeyError:
-        print("failure recorded in TraceNest")
+        print("failure recorded in TraceHarbor")
 
 
 asyncio.run(main())

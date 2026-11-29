@@ -69,7 +69,7 @@ export default function Settings() {
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const health = useQuery({ queryKey: ["health"], queryFn: api.health });
   const endpoint = window.location.origin;
-  const snippet = `pip install tracenest\n\nfrom tracenest import init, observe\n\ninit(project="default", endpoint="${endpoint}")\n\n@observe(name="my_agent", span_type="agent")\ndef my_agent(question):\n    ...`;
+  const snippet = `pip install traceharbor\n\nfrom tracenest import init, observe\n\ninit(project="default", endpoint="${endpoint}")\n\n@observe(name="my_agent", span_type="agent")\ndef my_agent(question):\n    ...`;
   const s = settings.data;
   return (
     <div className="space-y-3">

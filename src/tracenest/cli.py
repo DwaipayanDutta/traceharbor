@@ -1,4 +1,4 @@
-"""TraceNest command line interface (Typer). No shell-specific features are used."""
+"""TraceHarbor command line interface (Typer). No shell-specific features are used."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from tracenest.config import (
 )
 
 app = typer.Typer(add_completion=False, no_args_is_help=False,
-                  help="TraceNest - local-first debugging workbench for AI agents.")
+                  help="TraceHarbor - local-first debugging workbench for AI agents.")
 config_app = typer.Typer(help="Show or change configuration.")
 projects_app = typer.Typer(help="Manage projects.")
 traces_app = typer.Typer(help="Inspect and manage traces.")
@@ -60,7 +60,7 @@ def _services(settings: Settings):  # type: ignore[no-untyped-def]
 @app.callback(invoke_without_command=True)
 def main_callback(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is None:
-        typer.echo(f"TraceNest {__version__} - Observe. Debug. Replay. Evaluate.\n")
+        typer.echo(f"TraceHarbor {__version__} - Observe. Debug. Replay. Evaluate.\n")
         typer.echo(ctx.get_help())
 
 
@@ -80,7 +80,7 @@ def start(
     log_level: Annotated[str | None, typer.Option(help="DEBUG, INFO, WARNING, ERROR.")] = None,
     allow_remote: Annotated[bool, typer.Option("--allow-remote", help="Allow binding to non-local addresses.")] = False,
 ) -> None:
-    """Start the TraceNest server and dashboard."""
+    """Start the TraceHarbor server and dashboard."""
     from tracenest import server as srv
 
     s = _settings(data_dir, host=host, port=port, log_level=log_level, allow_remote=True if allow_remote else None)
@@ -133,7 +133,7 @@ def _start_detached(s: Settings, *, open_browser: bool) -> None:
 
 @app.command()
 def stop(data_dir: DataDir = None, force: Annotated[bool, typer.Option("--force")] = False) -> None:
-    """Stop the background/managed TraceNest server (never touches other processes)."""
+    """Stop the background/managed TraceHarbor server (never touches other processes)."""
     from tracenest import server as srv
 
     s = _settings(data_dir)
@@ -145,17 +145,17 @@ def stop(data_dir: DataDir = None, force: Annotated[bool, typer.Option("--force"
 
 @app.command()
 def status(data_dir: DataDir = None) -> None:
-    """Show whether TraceNest is running."""
+    """Show whether TraceHarbor is running."""
     from tracenest import server as srv
 
     s = _settings(data_dir)
     run = srv.running_instance(s)
     if not run:
-        typer.echo("TraceNest is not running.")
+        typer.echo("TraceHarbor is not running.")
         typer.echo(f"Storage: {s.data_dir}")
         raise typer.Exit(1)
     info, health = run
-    typer.echo(f"TraceNest is running (pid {info['pid']})")
+    typer.echo(f"TraceHarbor is running (pid {info['pid']})")
     typer.echo(f"Dashboard: http://{info['host']}:{info['port']}")
     typer.echo(f"Started:   {info.get('started_at')}")
     typer.echo(f"Version:   {health.get('version')}  schema: {health.get('schema_revision')}")

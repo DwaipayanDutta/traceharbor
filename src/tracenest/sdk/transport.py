@@ -86,7 +86,7 @@ class Transport:
         except queue.Full:
             with self._lock:
                 self._stats["dropped_queue_full"] += 1
-            self._warn("TraceNest queue is full; dropping telemetry (agent is unaffected)")
+            self._warn("TraceHarbor queue is full; dropping telemetry (agent is unaffected)")
             return False
         except Exception:  # pragma: no cover - never propagate into user code
             return False
@@ -250,9 +250,9 @@ class Transport:
             if err:
                 self._last_error = err
         if status == "drop":
-            self._warn(f"TraceNest server rejected telemetry ({err}); dropped {len(events)} events")
+            self._warn(f"TraceHarbor server rejected telemetry ({err}); dropped {len(events)} events")
         elif status == "retry":
-            self._warn(f"TraceNest server unreachable ({err}); buffering telemetry offline")
+            self._warn(f"TraceHarbor server unreachable ({err}); buffering telemetry offline")
         return status
 
     # ----------------------------------------------------------------- buffer
@@ -276,7 +276,7 @@ class Transport:
             if used + len(data) > self.buffer_max_bytes:
                 with self._lock:
                     self._stats["dropped_buffer_full"] += len(events)
-                self._warn("TraceNest offline buffer is full; dropping telemetry")
+                self._warn("TraceHarbor offline buffer is full; dropping telemetry")
                 return
             name = f"batch-{time.time_ns()}-{uuid.uuid4().hex[:8]}.jsonl"
             tmp = self.buffer_dir / (name + ".tmp")
@@ -288,7 +288,7 @@ class Transport:
             with self._lock:
                 self._stats["dropped_buffer_full"] += len(events)
                 self._last_error = f"buffer write failed: {exc}"
-            self._warn(f"TraceNest could not write offline buffer: {exc}")
+            self._warn(f"TraceHarbor could not write offline buffer: {exc}")
 
     def _drain_buffer(self, max_files: int = 20) -> None:
         for path in self._buffer_files()[:max_files]:

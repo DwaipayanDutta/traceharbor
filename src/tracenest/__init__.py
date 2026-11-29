@@ -1,4 +1,4 @@
-"""TraceNest - local-first observability and replay workbench for AI agents.
+"""TraceHarbor - local-first observability and replay workbench for AI agents.
 
 Importing ``tracenest`` only loads the lightweight, standard-library SDK.
 The server and CLI dependencies are imported lazily by their own modules.
