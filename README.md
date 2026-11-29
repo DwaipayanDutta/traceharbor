@@ -48,7 +48,7 @@
 
 ### 01.01 &nbsp; INSTALL & RUN
 
-`pip install` + `tracenest start` → local server + bundled React UI.
+`pip install traceharbor` + `tracenest start` → local server + bundled React UI.
 
 Trace list · span tree · inspector · execution graph · timeline · tool inspector · analytics · SSE live updates
 
