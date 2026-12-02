@@ -318,14 +318,17 @@ def traces_show(trace_id: str, data_dir: DataDir = None) -> None:
 
 @traces_app.command("export")
 def traces_export(trace_id: str, output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
+                  fmt: Annotated[str, typer.Option("--format", "-f", help="json | markdown | pytest")] = "json",
                   no_redact: Annotated[bool, typer.Option("--no-redact", help="Skip redaction on export.")] = False,
                   data_dir: DataDir = None) -> None:
-    """Export a trace bundle (sanitized by default). Use `-o -` for stdout."""
+    """Export a trace as JSON bundle, Markdown report, or pytest fixture. Use `-o -` for stdout."""
     from sqlalchemy import select
 
-    from tracenest.core import bundle, tracing
+    from tracenest.core import bundle, export_formats, tracing
     from tracenest.storage.models import Project
 
+    if fmt not in ("json", "markdown", "pytest"):
+        raise fail(f"Unsupported format '{fmt}' (choose json, markdown, or pytest).")
     s = _settings(data_dir)
     db, store = _services(s)
     with db.session() as session:
@@ -333,17 +336,64 @@ def traces_export(trace_id: str, output: Annotated[Path | None, typer.Option("--
         if t is None:
             raise fail(f"Trace {trace_id} not found.")
         slug = session.scalar(select(Project.slug).where(Project.id == t.project_id)) or "default"
-        chunks = bundle.export_bundle(session, store, t, slug, s, redact=not no_redact)
+        if fmt == "markdown":
+            chunks: Any = [export_formats.export_markdown(session, store, t, slug, s, redact=not no_redact)]
+            default_name = f"tracenest-{trace_id[:16]}.md"
+        elif fmt == "pytest":
+            chunks = [export_formats.export_pytest(session, store, t, slug, s, redact=not no_redact)]
+            default_name = f"test_trace_{trace_id[:16]}.py"
+        else:
+            chunks = bundle.export_bundle(session, store, t, slug, s, redact=not no_redact)
+            default_name = f"tracenest-{trace_id[:16]}.json"
         if str(output) == "-":
             for c in chunks:
                 sys.stdout.write(c)
-            sys.stdout.write("\n")
+            if fmt == "json":
+                sys.stdout.write("\n")
             return
-        out = output or Path(f"tracenest-{trace_id[:16]}.json")
+        out = output or Path(default_name)
         with open(out, "w", encoding="utf-8") as fh:  # noqa: PTH123
             for c in chunks:
                 fh.write(c)
     typer.echo(f"Exported to {out}" + ("" if not no_redact else "  (NOT sanitized)"))
+
+
+@traces_app.command("compare")
+def traces_compare(trace_a: str, trace_b: str,
+                   as_json: Annotated[bool, typer.Option("--json")] = False,
+                   data_dir: DataDir = None) -> None:
+    """Compare two traces side by side."""
+    from sqlalchemy import select
+
+    from tracenest.core import compare, tracing
+    from tracenest.storage.models import Project
+
+    db, store = _services(_settings(data_dir))
+    with db.session() as session:
+        ta = tracing.get_trace(session, trace_a)
+        tb = tracing.get_trace(session, trace_b)
+        if ta is None:
+            raise fail(f"Trace {trace_a} not found.")
+        if tb is None:
+            raise fail(f"Trace {trace_b} not found.")
+        slug_a = session.scalar(select(Project.slug).where(Project.id == ta.project_id))
+        slug_b = session.scalar(select(Project.slug).where(Project.id == tb.project_id))
+        res = compare.compare_traces(session, store, ta, tb, project_a=slug_a, project_b=slug_b)
+        if as_json:
+            typer.echo(json.dumps(res, default=str, indent=2))
+            return
+        sm = res["summary"]
+        typer.echo(f"A: {ta.name} ({ta.id}) [{ta.status}]  vs  B: {tb.name} ({tb.id}) [{tb.status}]")
+        typer.echo(f"Duration delta: {sm['duration_delta_ms']} ms | Spans: {sm['span_count_delta']:+d} | Errors: {sm['error_count_delta']:+d} | Changed spans: {sm['changed_spans']}")
+        for sp in res["spans"]:
+            tags = [sp["match_type"]]
+            if sp["status_changed"]:
+                tags.append("status")
+            if sp["input_changed"]:
+                tags.append("input")
+            if sp["output_changed"]:
+                tags.append("output")
+            typer.echo(f"  - {sp['name']} ({sp['span_type']}): {', '.join(tags)}")
 
 
 @traces_app.command("delete")

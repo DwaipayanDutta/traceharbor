@@ -6,6 +6,8 @@ import TraceDetail from "../features/traces/TraceDetail";
 import Overview from "../features/dashboard/Overview";
 import Settings from "../features/settings/Settings";
 import Tools from "../features/tools/Tools";
+import ReplayLab from "../features/replay/ReplayLab";
+import ComparePage from "../features/compare/ComparePage";
 import { facets, mockApi, renderApp, spans, trace } from "./helpers";
 
 const page = (items: unknown[], total = items.length) => ({ total, limit: 25, offset: 0, next_offset: null, items });
@@ -208,5 +210,81 @@ describe("Settings", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Create key" }));
     expect(await screen.findByText("tn_secretvalue")).toBeInTheDocument();
     expect(screen.getByText(/cannot be shown again/)).toBeInTheDocument();
+  });
+});
+
+describe("ConversationView, Diagnostics, Dataset Link, ReplayLab & ComparePage", () => {
+  it("renders conversation bubbles in SpanPanel, toggles raw JSON, and adds to dataset", async () => {
+    const calls: unknown[] = [];
+    mockApi({
+      "/api/v1/datasets/ds1/items": (_u, init) => { calls.push(JSON.parse(String(init?.body))); return { id: "it1", input: {}, expected_output: null, metadata: {} }; },
+      "/api/v1/datasets": () => ({ total: 1, limit: 100, offset: 0, items: [{ id: "ds1", project_id: "p1", name: "smoke", version: 1, created_at: "2026-01-01T00:00:00Z", item_count: 1, items: [] }] }),
+      "/spans/span0000llm": () => ({
+        id: "span0000llm", parent_span_id: null, name: "llm_call", span_type: "llm", status: "ok", duration_ms: 150,
+        started_at: "2026-01-01T10:00:00Z", error_type: null, error_message: null,
+        attributes: { "llm.model": "m1", "llm.usage.total_tokens": 50 },
+        input: { messages: [{ role: "user", content: "Hello agent" }] },
+        output: { choices: [{ message: { role: "assistant", content: "Hi human" } }] },
+        error: null, events: [],
+      }),
+      "/spans": () => ({ items: [{ id: "span0000llm", parent_span_id: null, name: "llm_call", span_type: "llm", status: "ok", duration_ms: 150, started_at: "2026-01-01T10:00:00Z", error_type: null, error_message: null, attributes: { "llm.model": "m1", "llm.usage.total_tokens": 50 } }] }),
+      "/graph": () => ({ nodes: [{ id: "span0000llm", name: "llm_call", span_type: "llm", status: "ok", duration_ms: 150, started_at: "2026-01-01T10:00:00Z", error_type: null }], edges: [], roots: ["span0000llm"], orphan_span_ids: [] }),
+      "$/api/v1/traces/trace00000001": () => trace({ status: "ok", error_count: 0 }),
+    });
+    renderApp(<TraceDetail />, { route: "/traces/trace00000001", path: "/traces/:traceId" });
+    expect(await screen.findByText("Hello agent")).toBeInTheDocument();
+    expect(screen.getByText("Hi human")).toBeInTheDocument();
+    expect(screen.getByTestId("trace-diagnostics")).toHaveTextContent(/Time split/i);
+    expect(screen.getByRole("link", { name: "MD" })).toHaveAttribute("href", expect.stringContaining("format=markdown"));
+    expect(screen.getByRole("link", { name: "pytest" })).toHaveAttribute("href", expect.stringContaining("format=pytest"));
+
+    await userEvent.click(screen.getByRole("button", { name: /\+ Dataset/i }));
+    expect(await screen.findByRole("dialog", { name: /Add to dataset/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Save to Dataset/i }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+  });
+
+  it("pre-populates ReplayLab from URL params and renders payload diffs", async () => {
+    mockApi({
+      "/api/v1/traces?limit=50": () => ({ total: 1, limit: 50, offset: 0, items: [trace()] }),
+      "/api/v1/traces/trace00000001/spans": () => ({ items: spans }),
+      "/api/v1/replays/rep1/diff": () => ({
+        replay_id: "rep1", source_trace_id: "trace00000001", mode: "branch", replay_trace_id: "branch001",
+        spans: [{ source_span_id: "span0000retr", branch_span_id: "br_s1", name: "retriever", span_type: "tool", orig_status: "error", orig_duration_ms: 300, orig_error_type: "ConnectionError", branch_status: "error", branch_duration_ms: 300, branch_error_type: "ConnectionError", input_changed: false, output_changed: true, override_applied: true, orig_output: null, branch_output: { ok: true }, output_diff: ["-null", "+{", '+  "ok": true', "+}"] }],
+      }),
+      "/api/v1/replays/rep1": () => ({
+        id: "rep1", source_trace_id: "trace00000001", mode: "branch", status: "completed", configuration: {},
+        replay_trace_id: "branch001", result: { safety_notice: "BRANCH REPLAY", warnings: [], source_trace: { id: "trace00000001", name: "research_workflow", status: "error" } },
+        error_message: null, created_at: "2026-01-01T10:00:00Z", completed_at: "2026-01-01T10:00:01Z",
+      }),
+      "/api/v1/replays": (_u, init) => init?.method === "POST"
+        ? { id: "rep1", source_trace_id: "trace00000001", mode: "branch", status: "completed", configuration: {}, replay_trace_id: "branch001", result: {}, error_message: null, created_at: "2026-01-01T10:00:00Z", completed_at: "2026-01-01T10:00:01Z" }
+        : { total: 0, limit: 50, offset: 0, items: [] },
+    });
+    renderApp(<ReplayLab />, { route: "/replay?traceId=trace00000001&spanId=span0000retr&mode=branch", path: "/replay" });
+    expect(await screen.findByDisplayValue("trace00000001")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("span0000retr")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Run Replay/i }));
+    expect(await screen.findByText(/output changed/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("retriever").closest("button")!);
+    expect(await screen.findByText(/Output Diff/i)).toBeInTheDocument();
+  });
+
+  it("renders ComparePage metrics and expandable diff", async () => {
+    mockApi({
+      "/stats/facets": () => facets,
+      "/api/v1/traces/compare": () => ({
+        trace_a: trace({ id: "t_a", name: "run_a", duration_ms: 400 }),
+        trace_b: trace({ id: "t_b", name: "run_b", duration_ms: 650, status: "ok", error_count: 0 }),
+        summary: { duration_delta_ms: 250, span_count_delta: 0, error_count_delta: -1, token_delta: 40, cost_delta_usd: null, matched_spans: 1, changed_spans: 1, only_a_spans: 0, only_b_spans: 0 },
+        spans: [{ match_type: "matched", name: "supervisor", span_type: "agent", span_a: { id: "sa", name: "supervisor", span_type: "agent", status: "error", duration_ms: 400, error_type: "Err", error_message: "bad", model: null, total_tokens: 10 }, span_b: { id: "sb", name: "supervisor", span_type: "agent", status: "ok", duration_ms: 650, error_type: null, error_message: null, model: null, total_tokens: 50 }, status_changed: true, error_changed: true, input_changed: false, output_changed: true, duration_delta_ms: 250, a_input: null, b_input: null, a_output: { ans: "no" }, b_output: { ans: "yes" }, input_diff: [], output_diff: ['-  "ans": "no"', '+  "ans": "yes"'] }],
+      }),
+      "/api/v1/traces?": () => ({ total: 2, limit: 50, offset: 0, items: [trace({ id: "t_a", name: "run_a" }), trace({ id: "t_b", name: "run_b" })] }),
+    });
+    renderApp(<ComparePage />, { route: "/compare?a=t_a&b=t_b", path: "/compare" });
+    expect(await screen.findByText("Changed spans")).toBeInTheDocument();
+    expect(screen.getByText(/status: error → ok/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("supervisor").closest("button")!);
+    expect(await screen.findByText(/Output Diff/i)).toBeInTheDocument();
   });
 });

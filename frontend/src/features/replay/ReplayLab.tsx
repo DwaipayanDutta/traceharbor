@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, GitFork, Play, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, GitCompareArrows, GitFork, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { fmtDate, fmtMs, shortId } from "../../lib/format";
-import { Card, Empty, ErrorState, Loading, StatusPill } from "../../components/ui";
-import type { ReplayOut, ReplayDiff } from "../../types";
+import { Card, Empty, ErrorState, Json, Loading, StatusPill } from "../../components/ui";
+import type { ReplayDiff, ReplayOut, SpanRow, TraceRow } from "../../types";
 
 // ---------------------------------------------------------------------------
 // Safety banner
@@ -23,13 +24,26 @@ function SafetyBanner({ notice }: { notice: string }) {
 // ---------------------------------------------------------------------------
 interface Override { span_id: string; override_type: string; value: string }
 function OverrideRow({
-  ov, index, onChange, onRemove,
+  ov, index, spans, onChange, onRemove,
 }: {
-  ov: Override; index: number; onChange: (i: number, v: Override) => void; onRemove: (i: number) => void;
+  ov: Override; index: number; spans: SpanRow[]; onChange: (i: number, v: Override) => void; onRemove: (i: number) => void;
 }) {
   return (
     <div className="flex items-start gap-2 rounded border border-line bg-raised p-2">
       <div className="flex flex-1 flex-wrap gap-2">
+        {spans.length > 0 && (
+          <select
+            aria-label="Pick span to override"
+            className="field min-w-[180px]"
+            value={spans.some((s) => s.id === ov.span_id) ? ov.span_id : ""}
+            onChange={(e) => onChange(index, { ...ov, span_id: e.target.value })}
+          >
+            <option value="">Pick span…</option>
+            {spans.map((s) => (
+              <option key={s.id} value={s.id}>{s.name} ({s.span_type}) · {shortId(s.id)}</option>
+            ))}
+          </select>
+        )}
         <input
           className="field min-w-0 flex-1"
           placeholder="span_id"
@@ -108,6 +122,62 @@ function TimelineItem({ item }: { item: Record<string, unknown> }) {
 // ---------------------------------------------------------------------------
 // Diff view
 // ---------------------------------------------------------------------------
+function DiffSpanRow({ s }: { s: import("../../types").SpanDiff }) {
+  const [open, setOpen] = useState(false);
+  const hasPayloadDiff = s.input_changed || s.output_changed;
+  return (
+    <div className={`border-b border-line last:border-0 ${s.override_applied ? "bg-accent/5" : ""}`}>
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 px-3 py-2 text-left text-xs hover:bg-raised"
+        onClick={() => hasPayloadDiff && setOpen((o) => !o)}
+      >
+        {hasPayloadDiff ? (
+          open ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted" />
+        ) : <span className="w-3.5 shrink-0" />}
+        <StatusPill status={s.orig_status ?? "unknown"} />
+        <span className="flex-1 font-mono">{s.name}</span>
+        <span className="text-muted">{s.span_type}</span>
+        {s.input_changed && <span className="rounded bg-accent/15 px-1.5 py-px text-[10px] text-accent">input changed</span>}
+        {s.output_changed && <span className="rounded bg-accent/15 px-1.5 py-px text-[10px] text-accent">output changed</span>}
+        {!s.override_applied && <span className="text-[10px] text-muted">unchanged</span>}
+      </button>
+      {open && hasPayloadDiff && (
+        <div className="space-y-2 bg-raised px-6 py-2.5 text-xs">
+          {s.input_diff && s.input_diff.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">Input Diff</div>
+              <pre className="max-h-56 overflow-auto rounded border border-line bg-bg p-2 font-mono text-[11px]">
+                {s.input_diff.join("\n")}
+              </pre>
+            </div>
+          )}
+          {s.output_diff && s.output_diff.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">Output Diff</div>
+              <pre className="max-h-56 overflow-auto rounded border border-line bg-bg p-2 font-mono text-[11px]">
+                {s.output_diff.join("\n")}
+              </pre>
+            </div>
+          )}
+          {s.output_changed && (
+            <div className="grid gap-2 md:grid-cols-2">
+              <div><div className="mb-1 text-[11px] text-muted">Original Output</div><Json value={s.orig_output} /></div>
+              <div><div className="mb-1 text-[11px] text-muted">Branch Output</div><Json value={s.branch_output} /></div>
+            </div>
+          )}
+          {s.input_changed && (
+            <div className="grid gap-2 md:grid-cols-2">
+              <div><div className="mb-1 text-[11px] text-muted">Original Input</div><Json value={s.orig_input} /></div>
+              <div><div className="mb-1 text-[11px] text-muted">Branch Input</div><Json value={s.branch_input} /></div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DiffView({ diff }: { diff: ReplayDiff }) {
   return (
     <div className="rounded-lg border border-line">
@@ -118,16 +188,7 @@ function DiffView({ diff }: { diff: ReplayDiff }) {
         <div className="p-4 text-muted text-sm">No spans to compare.</div>
       ) : (
         <div>
-          {diff.spans.map((s) => (
-            <div key={s.source_span_id} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-0 text-xs ${s.override_applied ? "bg-accent/5" : ""}`}>
-              <StatusPill status={s.orig_status ?? "unknown"} />
-              <span className="flex-1 font-mono">{s.name}</span>
-              <span className="text-muted">{s.span_type}</span>
-              {s.input_changed && <span className="rounded bg-accent/15 px-1.5 py-px text-[10px] text-accent">input changed</span>}
-              {s.output_changed && <span className="rounded bg-accent/15 px-1.5 py-px text-[10px] text-accent">output changed</span>}
-              {!s.override_applied && <span className="text-muted text-[10px]">unchanged</span>}
-            </div>
-          ))}
+          {diff.spans.map((s) => <DiffSpanRow key={s.source_span_id} s={s} />)}
         </div>
       )}
     </div>
@@ -168,10 +229,17 @@ function ReplayResult({ replay }: { replay: ReplayOut }) {
         <div key={i} className="rounded border border-warn/30 bg-warn/5 px-3 py-2 text-xs text-warn">{w}</div>
       ))}
       {srcTrace && (
-        <div className="text-xs text-muted">
-          Source: <span className="font-mono">{srcTrace.name as string}</span> · {srcTrace.status as string}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>
+            Source: <Link className="font-mono text-accent hover:underline" to={`/traces/${replay.source_trace_id}`}>{srcTrace.name as string}</Link> · {srcTrace.status as string}
+          </span>
           {replay.replay_trace_id && (
-            <> · Branch: <span className="font-mono">{shortId(replay.replay_trace_id)}</span></>
+            <>
+              <span>· Branch: <Link className="font-mono text-accent hover:underline" to={`/traces/${replay.replay_trace_id}`}>{shortId(replay.replay_trace_id)}</Link></span>
+              <Link className="btn-ghost text-[11px]" to={`/compare?a=${encodeURIComponent(replay.source_trace_id)}&b=${encodeURIComponent(replay.replay_trace_id)}`}>
+                <GitCompareArrows className="h-3 w-3" />Compare
+              </Link>
+            </>
           )}
         </div>
       )}
@@ -225,11 +293,52 @@ function SessionList({
 // ---------------------------------------------------------------------------
 export default function ReplayLab() {
   const qc = useQueryClient();
-  const [traceId, setTraceId] = useState("");
-  const [mode, setMode] = useState<"playback" | "branch">("playback");
-  const [overrides, setOverrides] = useState<Override[]>([]);
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const [traceId, setTraceId] = useState(() => params.get("traceId") ?? "");
+  const [mode, setMode] = useState<"playback" | "branch">(() =>
+    params.get("mode") === "branch" || params.get("spanId") ? "branch" : "playback"
+  );
+  const [overrides, setOverrides] = useState<Override[]>(() => {
+    const sid = params.get("spanId");
+    if (!sid) return [];
+    const prefill = (location.state as { prefillValue?: unknown } | null)?.prefillValue;
+    return [{
+      span_id: sid,
+      override_type: params.get("overrideType") || "output",
+      value: prefill !== undefined ? JSON.stringify(prefill, null, 2) : "{}",
+    }];
+  });
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const tid = params.get("traceId");
+    const sid = params.get("spanId");
+    if (tid) setTraceId(tid);
+    if (sid) {
+      setMode("branch");
+      const prefill = (location.state as { prefillValue?: unknown } | null)?.prefillValue;
+      setOverrides([{
+        span_id: sid,
+        override_type: params.get("overrideType") || "output",
+        value: prefill !== undefined ? JSON.stringify(prefill, null, 2) : "{}",
+      }]);
+    }
+  }, [params, location.state]);
+
+  const recentTracesQ = useQuery({
+    queryKey: ["traces", "replay-picker"],
+    queryFn: () => api.traces("limit=50"),
+  });
+  const recentTraces: TraceRow[] = recentTracesQ.data?.items ?? [];
+
+  const traceSpansQ = useQuery({
+    queryKey: ["spans", traceId.trim()],
+    queryFn: () => api.spans(traceId.trim()),
+    enabled: mode === "branch" && traceId.trim().length > 0,
+  });
+  const traceSpans: SpanRow[] = traceSpansQ.data?.items ?? [];
 
   const sessionsQ = useQuery({
     queryKey: ["replays", traceId],
@@ -301,6 +410,17 @@ export default function ReplayLab() {
       <Card title="Run a Replay">
         <div className="space-y-3">
           <div className="flex flex-wrap gap-3">
+            <select
+              aria-label="Pick trace"
+              className="field min-w-[200px]"
+              value={recentTraces.some((t) => t.id === traceId) ? traceId : ""}
+              onChange={(e) => { setTraceId(e.target.value); setSelectedSession(null); }}
+            >
+              <option value="">Choose recent trace…</option>
+              {recentTraces.map((t) => (
+                <option key={t.id} value={t.id}>{t.name} ({t.status}) · {shortId(t.id)}</option>
+              ))}
+            </select>
             <input
               className="field min-w-[260px] flex-1 font-mono text-sm"
               placeholder="Trace ID"
@@ -327,7 +447,7 @@ export default function ReplayLab() {
                 </div>
               )}
               {overrides.map((ov, i) => (
-                <OverrideRow key={i} ov={ov} index={i} onChange={changeOverride} onRemove={removeOverride} />
+                <OverrideRow key={i} ov={ov} index={i} spans={traceSpans} onChange={changeOverride} onRemove={removeOverride} />
               ))}
             </div>
           )}

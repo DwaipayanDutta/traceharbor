@@ -1,13 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3, CheckCircle, ChevronDown, ChevronRight, Database,
   FlaskConical, Plus, Trash2, XCircle,
 } from "lucide-react";
 import { api } from "../../lib/api";
-import { fmtDate, shortId } from "../../lib/format";
-import { Card, Empty, ErrorState, Loading, StatusPill } from "../../components/ui";
-import type { DatasetOut, EvaluationOut, ExperimentOut } from "../../types";
+import { fmtDate, fmtPct, shortId } from "../../lib/format";
+import { Empty, ErrorState, Loading, StatusPill } from "../../components/ui";
+import type { DatasetOut, EvaluationOut, ExperimentOut, TraceRow } from "../../types";
 
 // ---------------------------------------------------------------------------
 // Shared constants
@@ -132,14 +133,16 @@ function EvaluatorsTab() {
 
 function DatasetItem({ item }: { item: { input: unknown; expected_output: unknown; id: string } }) {
   const [open, setOpen] = useState(false);
+  const previewIn = typeof item.input === "string" ? item.input : JSON.stringify(item.input);
+  const previewOut = typeof item.expected_output === "string" ? item.expected_output : JSON.stringify(item.expected_output);
   return (
     <div className="border-b border-line last:border-0">
       <button className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-raised text-xs"
         onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown className="h-3 w-3 shrink-0 text-muted" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted" />}
-        <span className="flex-1 font-mono text-muted truncate">{String(item.input).slice(0, 60)}</span>
+        <span className="flex-1 font-mono text-muted truncate">{previewIn.slice(0, 60)}</span>
         {item.expected_output !== null && item.expected_output !== undefined && (
-          <span className="text-muted">→ {String(item.expected_output).slice(0, 40)}</span>
+          <span className="text-muted">→ {previewOut.slice(0, 40)}</span>
         )}
       </button>
       {open && (
@@ -148,6 +151,56 @@ function DatasetItem({ item }: { item: { input: unknown; expected_output: unknow
           <div><span className="text-muted">expected: </span>{JSON.stringify(item.expected_output)}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+function AddDatasetItemInline({ datasetId }: { datasetId: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [inputText, setInputText] = useState('""');
+  const [expectedText, setExpectedText] = useState('""');
+  const [err, setErr] = useState<string | null>(null);
+
+  const mut = useMutation({
+    mutationFn: () => {
+      let parsedIn: unknown;
+      let parsedOut: unknown = null;
+      try { parsedIn = JSON.parse(inputText || "null"); } catch (e) { throw new Error(`Input JSON: ${(e as Error).message}`); }
+      if (expectedText.trim()) {
+        try { parsedOut = JSON.parse(expectedText); } catch (e) { throw new Error(`Expected JSON: ${(e as Error).message}`); }
+      }
+      return api.addDatasetItem(datasetId, { input: parsedIn, expected_output: parsedOut });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["dataset", datasetId] });
+      qc.invalidateQueries({ queryKey: ["datasets"] });
+      setOpen(false);
+      setErr(null);
+    },
+    onError: (e) => setErr((e as Error).message),
+  });
+
+  if (!open) {
+    return (
+      <div className="border-t border-line px-3 py-1.5">
+        <button type="button" className="btn-ghost text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3 w-3" />Add item
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 border-t border-line bg-raised p-3 text-xs">
+      <div className="grid gap-2 md:grid-cols-2">
+        <input className="field font-mono" aria-label="Item input JSON" placeholder='Input JSON (e.g. "What is 2+2?")' value={inputText} onChange={(e) => setInputText(e.target.value)} />
+        <input className="field font-mono" aria-label="Item expected output JSON" placeholder='Expected JSON (e.g. "4")' value={expectedText} onChange={(e) => setExpectedText(e.target.value)} />
+      </div>
+      {err && <div className="text-err">{err}</div>}
+      <div className="flex gap-2">
+        <button type="button" className="btn" disabled={mut.isPending} onClick={() => mut.mutate()}>Add</button>
+        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
     </div>
   );
 }
@@ -241,9 +294,12 @@ function DatasetsTab() {
                 <div>
                   {detailQ.isLoading ? <div className="p-3"><Loading /></div> :
                    detailQ.data ? (
-                    (detailQ.data as DatasetOut).items.map((item) => (
-                      <DatasetItem key={item.id} item={item} />
-                    ))
+                    <>
+                      {(detailQ.data as DatasetOut).items.map((item) => (
+                        <DatasetItem key={item.id} item={item} />
+                      ))}
+                      <AddDatasetItemInline datasetId={ds.id} />
+                    </>
                    ) : <div className="p-3 text-sm text-muted">No items.</div>}
                 </div>
               )}
@@ -269,7 +325,15 @@ function ResultRow({ r }: { r: import("../../types").EvaluationResultOut }) {
         <ScoreBadge score={r.score} passed={r.passed} />
         <span className="flex-1 font-medium">{r.evaluator_name}</span>
         <span className="text-[11px] text-muted">{r.evaluator_type}</span>
-        {r.trace_id && <span className="font-mono text-[11px] text-muted">trace:{shortId(r.trace_id)}</span>}
+        {r.trace_id && (
+          <Link
+            className="font-mono text-[11px] text-accent hover:underline"
+            to={`/traces/${r.trace_id}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            trace:{shortId(r.trace_id)}
+          </Link>
+        )}
       </button>
       {open && (
         <div className="bg-raised px-6 pb-2 pt-1 text-xs">
@@ -293,19 +357,32 @@ function ExperimentDetail({ id }: { id: string }) {
   return (
     <div className="space-y-3 mt-3">
       {summary && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            { label: "Total", value: String(summary.total_results) },
-            { label: "Passed", value: String(summary.pass_count) },
-            { label: "Failed", value: String(summary.fail_count) },
-            { label: "Avg score", value: summary.avg_score !== null ? `${Math.round(summary.avg_score * 100)}%` : "—" },
-          ].map(({ label, value }) => (
-            <div key={label} className="rounded-lg border border-line bg-raised px-3 py-2">
-              <div className="text-[11px] text-muted uppercase tracking-wide">{label}</div>
-              <div className="text-lg font-semibold">{value}</div>
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "Total", value: String(summary.total_results) },
+              { label: "Passed", value: String(summary.pass_count) },
+              { label: "Failed", value: String(summary.fail_count) },
+              { label: "Avg score", value: summary.avg_score !== null ? `${Math.round(summary.avg_score * 100)}%` : "—" },
+            ].map(({ label, value }) => (
+              <div key={label} className="rounded-lg border border-line bg-raised px-3 py-2">
+                <div className="text-[11px] text-muted uppercase tracking-wide">{label}</div>
+                <div className="text-lg font-semibold">{value}</div>
+              </div>
+            ))}
+          </div>
+          {Object.keys(summary.by_evaluator).length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(summary.by_evaluator).map(([eid, ev]) => (
+                <div key={eid} className="rounded border border-line bg-raised px-2.5 py-1 text-xs">
+                  <span className="font-medium">{ev.name}</span>{" "}
+                  <span className="text-muted">({ev.type})</span>:{" "}
+                  <span className="font-medium text-accent">{fmtPct(ev.pass_rate)}</span> pass
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
       <div className="rounded-lg border border-line">
         <div className="border-b border-line px-3 py-2 text-xs font-medium text-muted uppercase tracking-wide">
@@ -330,6 +407,13 @@ function ExperimentForm({ evaluators, datasets, onDone }: {
   const [evaluatorIds, setEvaluatorIds] = useState<string[]>(evaluators[0] ? [evaluators[0].id] : []);
   const [traceIds, setTraceIds] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const recentTracesQ = useQuery({ queryKey: ["traces", "eval-picker"], queryFn: () => api.traces("limit=50") });
+  const recentTraces: TraceRow[] = recentTracesQ.data?.items ?? [];
+
+  const appendTraceId = (id: string) => {
+    if (!id) return;
+    setTraceIds((prev) => (prev.trim() ? `${prev.trim()}, ${id}` : id));
+  };
 
   const mut = useMutation({
     mutationFn: () => {
@@ -379,8 +463,23 @@ function ExperimentForm({ evaluators, datasets, onDone }: {
           ))}
         </div>
       </div>
-      <div>
-        <div className="mb-1 text-xs text-muted">Trace IDs to evaluate (optional, one per line or comma-separated)</div>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-muted">Trace IDs to evaluate (optional, one per line or comma-separated)</div>
+          {recentTraces.length > 0 && (
+            <select
+              aria-label="Add trace to experiment"
+              className="field text-xs"
+              value=""
+              onChange={(e) => appendTraceId(e.target.value)}
+            >
+              <option value="">+ Pick recent trace…</option>
+              {recentTraces.map((t) => (
+                <option key={t.id} value={t.id}>{t.name} ({t.status}) · {shortId(t.id)}</option>
+              ))}
+            </select>
+          )}
+        </div>
         <textarea
           className="field min-h-[60px] w-full font-mono text-xs"
           placeholder="trace_id_1, trace_id_2, …"

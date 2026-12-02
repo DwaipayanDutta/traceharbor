@@ -7,7 +7,7 @@
 | `tracenest status` / `doctor` | state / diagnostics (exit 1 on failure) |
 | `tracenest config show` / `config set KEY VALUE` | e.g. `config set redaction.enabled false` |
 | `tracenest projects list` / `projects create NAME` | |
-| `tracenest traces list [--project --status --limit --json]` / `show ID` / `export ID [-o FILE\|-] [--no-redact]` / `delete ID [-y]` / `prune --days N` | |
+| `tracenest traces list [--project --status --limit --json]` / `show ID` / `compare A B [--json]` / `export ID [-o FILE\|-] [-f json\|markdown\|pytest] [--no-redact]` / `delete ID [-y]` / `prune --days N` | |
 | `tracenest import FILE [--project]` | import a bundle (validated, never executed) |
 | `tracenest keys create PROJECT [--scope ingest --scope read]` | API key for remote ingestion (shown once) |
 | `tracenest version` | |

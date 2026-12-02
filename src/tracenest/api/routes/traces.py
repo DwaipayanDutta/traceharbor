@@ -12,6 +12,9 @@ from tracenest.api.dependencies import PrincipalDep, SessionDep, require
 from tracenest.api.errors import ApiError
 from tracenest.api.routes.ingest import read_limited
 from tracenest.core import bundle as bundle_mod
+from tracenest.core import compare as compare_mod
+from tracenest.core import diagnostics as diag_mod
+from tracenest.core import export_formats as export_mod
 from tracenest.core import tracing
 from tracenest.core.graph import build_graph, build_timeline
 from tracenest.core.ingestion import get_or_create_project
@@ -76,6 +79,23 @@ def create_trace(body: TraceCreate, session: SessionDep, principal: PrincipalDep
     return tracing.trace_to_dict(t, project.slug)
 
 
+@router.get("/traces/compare", dependencies=[require("read")])
+def compare_traces(
+    session: SessionDep,
+    principal: PrincipalDep,
+    request: Request,
+    a: str = Query(..., min_length=1, max_length=64),
+    b: str = Query(..., min_length=1, max_length=64),
+) -> dict:
+    ta = _own_trace(session, principal, a)
+    tb = _own_trace(session, principal, b)
+    slug_a = session.scalar(select(Project.slug).where(Project.id == ta.project_id))
+    slug_b = session.scalar(select(Project.slug).where(Project.id == tb.project_id))
+    return compare_mod.compare_traces(
+        session, request.app.state.artifacts, ta, tb, project_a=slug_a, project_b=slug_b
+    )
+
+
 @router.get("/traces/{trace_id}", dependencies=[require("read")])
 def get_trace(trace_id: str, session: SessionDep, principal: PrincipalDep) -> dict:
     t = _own_trace(session, principal, trace_id)
@@ -125,22 +145,48 @@ def trace_timeline(trace_id: str, session: SessionDep, principal: PrincipalDep) 
             "items": build_timeline(spans, t.started_at)}
 
 
+@router.get("/traces/{trace_id}/diagnostics", dependencies=[require("read")])
+def trace_diagnostics(trace_id: str, session: SessionDep, principal: PrincipalDep) -> dict:
+    t = _own_trace(session, principal, trace_id)
+    return diag_mod.analyze_trace(session, t)
+
+
 @router.get("/traces/{trace_id}/export", dependencies=[require("read")])
-def export_trace(trace_id: str, request: Request, principal: PrincipalDep, redact: bool = True) -> StreamingResponse:
+def export_trace(
+    trace_id: str,
+    request: Request,
+    principal: PrincipalDep,
+    redact: bool = True,
+    format: str = Query("json", pattern="^(json|markdown|pytest)$"),
+) -> StreamingResponse:
     st = request.app.state
 
     def gen() -> Iterator[str]:
         with st.db.session() as s:
             t = _own_trace(s, principal, trace_id)
             slug = s.scalar(select(Project.slug).where(Project.id == t.project_id)) or "default"
-            yield from bundle_mod.export_bundle(s, st.artifacts, t, slug, st.settings, redact=redact)
+            if format == "markdown":
+                yield export_mod.export_markdown(s, st.artifacts, t, slug, st.settings, redact=redact)
+            elif format == "pytest":
+                yield export_mod.export_pytest(s, st.artifacts, t, slug, st.settings, redact=redact)
+            else:
+                yield from bundle_mod.export_bundle(s, st.artifacts, t, slug, st.settings, redact=redact)
 
     # Validate existence/ownership eagerly so errors are proper 404s, not broken streams.
     with st.db.session() as s:
         _own_trace(s, principal, trace_id)
+
+    if format == "markdown":
+        media, filename = "text/markdown; charset=utf-8", f"tracenest-{trace_id[:16]}.md"
+    elif format == "pytest":
+        media, filename = "text/x-python; charset=utf-8", f"test_trace_{trace_id[:16]}.py"
+    else:
+        media, filename = "application/json", f"tracenest-{trace_id[:16]}.json"
+
     return StreamingResponse(
-        gen(), media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="tracenest-{trace_id[:16]}.json"'},
+        gen(),
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

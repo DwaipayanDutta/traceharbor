@@ -40,6 +40,14 @@ def test_projects_traces_export_import_delete(tmp_path):
     f = tmp_path / "out.json"
     assert run(tmp_path, "traces", "export", "trace0001", "-o", str(f)).exit_code == 0
     assert "sk-abcdefghijklmnopqrstuvwxyz123" not in f.read_text()
+    md = tmp_path / "out.md"
+    assert run(tmp_path, "traces", "export", "trace0001", "--format", "markdown", "-o", str(md)).exit_code == 0
+    assert "# TraceHarbor Report: wf" in md.read_text()
+    py = tmp_path / "test_out.py"
+    assert run(tmp_path, "traces", "export", "trace0001", "--format", "pytest", "-o", str(py)).exit_code == 0
+    assert "RECORDED_SPANS" in py.read_text()
+    cmp_res = run(tmp_path, "traces", "compare", "trace0001", "trace0001")
+    assert cmp_res.exit_code == 0 and "Changed spans: 0" in cmp_res.output
     assert run(tmp_path, "traces", "delete", "trace0001", "--yes").exit_code == 0
     assert run(tmp_path, "traces", "show", "trace0001").exit_code == 1
     assert run(tmp_path, "import", str(f)).exit_code == 0
