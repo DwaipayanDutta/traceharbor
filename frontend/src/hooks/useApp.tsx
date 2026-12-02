@@ -56,7 +56,7 @@ export function useHotkeys() {
   const nav = useNavigate();
   useEffect(() => {
     let pendingG = 0;
-    const routes: Record<string, string> = { o: "/", t: "/traces", g: "/graph", l: "/tools", a: "/analytics", r: "/replay", e: "/eval", s: "/settings" };
+    const routes: Record<string, string> = { o: "/", t: "/traces", c: "/compare", g: "/graph", l: "/tools", a: "/analytics", r: "/replay", e: "/eval", s: "/settings" };
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable)) return;

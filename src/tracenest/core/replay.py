@@ -249,8 +249,10 @@ def run_branch(
 
     diff: list[dict[str, Any]] = []
     overrides_applied = 0
+    id_map: dict[str, str] = {sp.id: new_id() for sp in source_spans}
 
     for sp in source_spans:
+        branch_span_id = id_map[sp.id]
         ov: dict[str, Any] | None = override_map.get(sp.id)
         new_input_ref = sp.input_reference
         new_output_ref = sp.output_reference
@@ -264,7 +266,7 @@ def run_branch(
             if ov_type == "input":
                 key, chk, size = store.put(encoded)
                 art = Artifact(
-                    trace_id=branch_id, span_id=sp.id, kind="input",
+                    trace_id=branch_id, span_id=branch_span_id, kind="input",
                     storage_key=key, mime_type="application/json",
                     size_bytes=size, checksum=chk,
                 )
@@ -276,7 +278,7 @@ def run_branch(
             else:  # output | tool_response | model_response
                 key, chk, size = store.put(encoded)
                 art = Artifact(
-                    trace_id=branch_id, span_id=sp.id, kind="output",
+                    trace_id=branch_id, span_id=branch_span_id, kind="output",
                     storage_key=key, mime_type="application/json",
                     size_bytes=size, checksum=chk,
                 )
@@ -286,12 +288,12 @@ def run_branch(
                 output_changed = True
                 overrides_applied += 1
 
-        # Create a copy of the span in the branch trace
-        branch_span_id = new_id()
+        # Create a copy of the span in the branch trace with remapped parent IDs
+        mapped_parent = id_map.get(sp.parent_span_id, sp.parent_span_id) if sp.parent_span_id else None
         branch_span = Span(
             id=branch_span_id,
             trace_id=branch_id,
-            parent_span_id=sp.parent_span_id,
+            parent_span_id=mapped_parent,
             name=sp.name,
             span_type=sp.span_type,
             status=sp.status,

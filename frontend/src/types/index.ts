@@ -90,8 +90,80 @@ export interface SpanDiff {
   orig_status: string | null; orig_duration_ms: number | null; orig_error_type: string | null;
   branch_status: string | null; branch_duration_ms: number | null; branch_error_type: string | null;
   input_changed: boolean; output_changed: boolean; override_applied: boolean;
+  orig_input?: unknown; branch_input?: unknown; orig_output?: unknown; branch_output?: unknown;
+  input_diff?: string[]; output_diff?: string[];
 }
 export interface ReplayDiff {
   replay_id: string; source_trace_id: string; mode: string;
   replay_trace_id: string | null; spans: SpanDiff[];
+}
+
+// Diagnostics & Compare
+export interface DiagnosticAlert {
+  severity: "error" | "warn" | "info";
+  code: string;
+  message: string;
+  span_id: string | null;
+}
+export interface TraceDiagnostics {
+  trace_id: string;
+  span_count: number;
+  time_breakdown: {
+    trace_duration_ms: number | null;
+    llm_ms: number;
+    tool_ms: number;
+    retriever_ms: number;
+    other_ms: number;
+    orchestration_ms: number;
+    llm_pct: number;
+    tool_pct: number;
+    retriever_pct: number;
+    other_pct: number;
+    orchestration_pct: number;
+  };
+  slowest_span: { span_id: string; name: string; span_type: string; duration_ms: number | null; share_pct: number | null } | null;
+  top_token_span: { span_id: string; name: string; span_type: string; total_tokens: number; share_pct: number | null } | null;
+  failure_origin: { span_id: string; name: string; span_type: string; error_type: string | null; error_message: string | null } | null;
+  loops: { name: string; span_type: string; count: number; identical_input_count: number; kind: string; span_ids: string[] }[];
+  orphan_count: number;
+  alerts: DiagnosticAlert[];
+}
+export interface SpanCompareBrief {
+  id: string; name: string; span_type: string; status: string;
+  duration_ms: number | null; error_type: string | null; error_message: string | null;
+  model: string | null; total_tokens: number | null;
+}
+export interface SpanComparisonRow {
+  match_type: "matched" | "only_a" | "only_b";
+  name: string;
+  span_type: string;
+  span_a: SpanCompareBrief | null;
+  span_b: SpanCompareBrief | null;
+  status_changed: boolean;
+  error_changed: boolean;
+  input_changed: boolean;
+  output_changed: boolean;
+  duration_delta_ms: number | null;
+  a_input: unknown;
+  b_input: unknown;
+  a_output: unknown;
+  b_output: unknown;
+  input_diff: string[];
+  output_diff: string[];
+}
+export interface TraceComparison {
+  trace_a: TraceRow;
+  trace_b: TraceRow;
+  summary: {
+    duration_delta_ms: number | null;
+    span_count_delta: number;
+    error_count_delta: number;
+    token_delta: number | null;
+    cost_delta_usd: number | null;
+    matched_spans: number;
+    changed_spans: number;
+    only_a_spans: number;
+    only_b_spans: number;
+  };
+  spans: SpanComparisonRow[];
 }

@@ -1,7 +1,8 @@
 import type {
   AgentRow, ApiKeyRow, DatasetItemOut, DatasetOut, EvaluationOut, ExperimentOut,
   Facets, Graph, Health, ModelRow, Overview, Page, Project, ReplayDiff, ReplayOut,
-  SeriesPoint, ServerSettings, SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow, TraceRow,
+  SeriesPoint, ServerSettings, SpanDetail, SpanRow, Timeline, ToolDetail, ToolRow,
+  TraceComparison, TraceDiagnostics, TraceRow,
 } from "../types";
 
 export class ApiError extends Error {
@@ -43,7 +44,10 @@ export const api = {
   graph: (id: string) => call<Graph>(`/api/v1/traces/${id}/graph`),
   timeline: (id: string) => call<Timeline>(`/api/v1/traces/${id}/timeline`),
   deleteTrace: (id: string) => call<void>(`/api/v1/traces/${id}`, { method: "DELETE" }),
-  exportUrl: (id: string) => `/api/v1/traces/${id}/export`,
+  exportUrl: (id: string, format: "json" | "markdown" | "pytest" = "json") =>
+    format === "json" ? `/api/v1/traces/${id}/export` : `/api/v1/traces/${id}/export?${qs({ format })}`,
+  diagnostics: (id: string) => call<TraceDiagnostics>(`/api/v1/traces/${id}/diagnostics`),
+  compareTraces: (a: string, b: string) => call<TraceComparison>(`/api/v1/traces/compare?${qs({ a, b })}`),
   settings: () => call<ServerSettings>("/api/v1/settings"),
   patchSettings: (body: unknown) => call<ServerSettings>("/api/v1/settings", json("PATCH", body)),
   projects: () => call<Page<Project>>("/api/v1/projects?limit=200"),
@@ -66,7 +70,7 @@ export const api = {
       `/api/v1/datasets?${qs({ limit })}`
     ),
   getDataset: (id: string) => call<DatasetOut>(`/api/v1/datasets/${id}`),
-  addDatasetItem: (id: string, body: { input: unknown; expected_output?: unknown }) =>
+  addDatasetItem: (id: string, body: { input: unknown; expected_output?: unknown; metadata?: Record<string, unknown> }) =>
     call<DatasetItemOut>(`/api/v1/datasets/${id}/items`, json("POST", body)),
   deleteDataset: (id: string) => call<void>(`/api/v1/datasets/${id}`, { method: "DELETE" }),
   createExperiment: (body: { name: string; dataset_id: string; evaluator_ids: string[]; trace_ids?: string[]; configuration?: Record<string, unknown> }) =>

@@ -161,6 +161,12 @@ class SpanDiff(BaseModel):
     input_changed: bool
     output_changed: bool
     override_applied: bool
+    orig_input: Any = None
+    branch_input: Any = None
+    orig_output: Any = None
+    branch_output: Any = None
+    input_diff: list[str] = Field(default_factory=list)
+    output_diff: list[str] = Field(default_factory=list)
 
 
 class ReplayDiff(BaseModel):

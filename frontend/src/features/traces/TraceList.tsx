@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Download, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, GitCompareArrows, Trash2 } from "lucide-react";
 import { api, qs } from "../../lib/api";
 import { fmtDate, fmtInt, fmtMs, shortId } from "../../lib/format";
 import { useScope } from "../../hooks/useApp";
@@ -20,7 +20,12 @@ export default function TraceList() {
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(25);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const patch = (p: Partial<typeof f>) => { setF((o) => ({ ...o, ...p })); setOffset(0); };
+  const toggleCompare = (id: string) =>
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 2 ? [prev[1], id] : [...prev, id],
+    );
 
   const facets = useQuery({ queryKey: ["facets", scope.project], queryFn: () => api.facets(scope.project || undefined) });
   const query = useMemo(() => qs({
@@ -62,6 +67,14 @@ export default function TraceList() {
         <input aria-label="Min latency ms" className="field w-28" type="number" min={0} placeholder="min ms" value={f.minMs} onChange={(e) => patch({ minMs: e.target.value })} />
         <input aria-label="Max latency ms" className="field w-28" type="number" min={0} placeholder="max ms" value={f.maxMs} onChange={(e) => patch({ maxMs: e.target.value })} />
         <button className="btn" onClick={() => { setF({ q: "", status: "", agent: "", model: "", tool: "", tag: "", hasError: "", minMs: "", maxMs: "" }); setOffset(0); }}>Clear</button>
+        {compareIds.length === 2 && (
+          <button
+            className="btn !border-accent text-accent"
+            onClick={() => nav(`/compare?a=${encodeURIComponent(compareIds[0])}&b=${encodeURIComponent(compareIds[1])}`)}
+          >
+            <GitCompareArrows className="h-3.5 w-3.5" />Compare selected (2)
+          </button>
+        )}
         <span className="ml-auto text-muted">{data ? `${fmtInt(data.total)} traces` : ""}</span>
       </div>
 
@@ -76,12 +89,20 @@ export default function TraceList() {
         <div className="overflow-x-auto rounded-lg border border-line bg-panel">
           <table className="w-full">
             <thead className="border-b border-line"><tr>
-              {th("Trace ID")}{th("Name", "name")}{th("Project")}{th("Status", "status")}{th("Started", "started_at")}{th("Duration", "duration_ms")}
+              {th("")}{th("Trace ID")}{th("Name", "name")}{th("Project")}{th("Status", "status")}{th("Started", "started_at")}{th("Duration", "duration_ms")}
               {th("Spans", "span_count")}{th("Errors", "error_count")}{th("Tokens", "total_tokens")}{th("")}
             </tr></thead>
             <tbody>
               {data.items.map((t) => (
                 <tr key={t.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-raised" onClick={() => nav(`/traces/${t.id}`)}>
+                  <td className="td w-6 pr-0" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${t.name} for comparison`}
+                      checked={compareIds.includes(t.id)}
+                      onChange={() => toggleCompare(t.id)}
+                    />
+                  </td>
                   <td className="td font-mono text-[12px] text-muted" title={t.id}>{shortId(t.id)}</td>
                   <td className="td font-medium">{t.name}{t.tags.length > 0 && <span className="ml-2 text-[11px] text-muted">{t.tags.join(", ")}</span>}</td>
                   <td className="td text-muted">{t.project}{t.environment ? ` / ${t.environment}` : ""}</td>
