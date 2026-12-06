@@ -4,17 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 
 from tracenest.api.dependencies import PrincipalDep, SessionDep, require
 from tracenest.api.errors import ApiError
 from tracenest.artifacts.store import ArtifactStore
 from tracenest.core import replay as replay_engine
-from tracenest.core.compare import unified_json_diff
-from tracenest.core.tracing import read_artifact
 from tracenest.schemas.api import ReplayCreate, ReplayDiff, ReplayOut, SpanDiff
-from tracenest.storage.models import ReplaySession, Span, Trace, utcnow
+from tracenest.storage.models import ReplaySession, Trace, utcnow
 
 router = APIRouter(prefix="/api/v1/replays", tags=["replay"])
 
@@ -37,7 +35,7 @@ def _own_replay(session: SessionDep, principal: PrincipalDep, replay_id: str) ->
     return replay
 
 
-@router.post("", status_code=201, dependencies=[require("read")])
+@router.post("", status_code=201, dependencies=[require("read"), require("ingest")])
 def create_replay(
     body: ReplayCreate,
     session: SessionDep,
@@ -81,8 +79,8 @@ def list_replays(
     session: SessionDep,
     principal: PrincipalDep,
     source_trace_id: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ) -> dict:
     """List replay sessions visible to the caller."""
     vis = principal.visible_project_ids
@@ -123,7 +121,6 @@ def get_diff(
     replay_id: str,
     session: SessionDep,
     principal: PrincipalDep,
-    store: StoreDep,
 ) -> ReplayDiff:
     """Get span-level diff for a completed branch replay."""
     replay = _own_replay(session, principal, replay_id)
@@ -133,25 +130,7 @@ def get_diff(
         raise ApiError(409, "conflict", f"Replay is {replay.status!r}, not completed")
 
     raw_diff = (replay.result or {}).get("diff", [])
-    spans: list[SpanDiff] = []
-    for entry in raw_diff:
-        enriched = dict(entry)
-        if entry.get("input_changed") or entry.get("output_changed"):
-            src_sp = session.get(Span, entry["source_span_id"])
-            br_sp = session.get(Span, entry["branch_span_id"])
-            if entry.get("input_changed") and src_sp and br_sp:
-                oi = read_artifact(session, store, src_sp.input_reference)
-                bi = read_artifact(session, store, br_sp.input_reference)
-                enriched["orig_input"] = oi
-                enriched["branch_input"] = bi
-                enriched["input_diff"] = unified_json_diff(oi, bi, "source.input", "branch.input")
-            if entry.get("output_changed") and src_sp and br_sp:
-                oo = read_artifact(session, store, src_sp.output_reference)
-                bo = read_artifact(session, store, br_sp.output_reference)
-                enriched["orig_output"] = oo
-                enriched["branch_output"] = bo
-                enriched["output_diff"] = unified_json_diff(oo, bo, "source.output", "branch.output")
-        spans.append(SpanDiff(**enriched))
+    spans = [SpanDiff(**entry) for entry in raw_diff]
     return ReplayDiff(
         replay_id=replay.id,
         source_trace_id=replay.source_trace_id,
@@ -161,7 +140,7 @@ def get_diff(
     )
 
 
-@router.post("/{replay_id}/cancel", dependencies=[require("read")])
+@router.post("/{replay_id}/cancel", dependencies=[require("read"), require("ingest")])
 def cancel_replay(
     replay_id: str,
     session: SessionDep,

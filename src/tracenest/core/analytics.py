@@ -237,7 +237,9 @@ def facets(session: Session, f: Filters) -> dict[str, list[str]]:
     tag_rows = session.scalars(_trace_join(select(Trace.tags).select_from(Trace)).where(*f.conds())
                                .order_by(Trace.started_at.desc()).limit(2000))
     tags = sorted({t for row in tag_rows for t in (row or [])})[:200]
-    envs = sorted(session.scalars(select(Environment.name).distinct().limit(100)))
+    envs_q = (_trace_join(select(Environment.name).select_from(Trace))
+               .where(*f.conds(), Environment.name.is_not(None)).distinct().limit(100))
+    envs = sorted(session.scalars(envs_q))
     return {"models": distinct(MODEL), "tools": distinct(TOOL_NAME),
             "agents": sorted(set(session.scalars(_span_join(select(Span.name).select_from(Span))
                                                  .where(*f.conds(), Span.span_type == "agent").distinct().limit(200)))),

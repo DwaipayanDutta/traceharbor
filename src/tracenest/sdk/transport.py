@@ -82,7 +82,20 @@ class Transport:
         try:
             if self._pid != os.getpid():  # forked child: queue/thread are not inherited safely
                 self._reset_after_fork()
-            self._q.put_nowait(event)
+            # Increment _pending BEFORE put_nowait to prevent a flush() race (TH-014):
+            # if the worker drains the item before we increment, flush() would see
+            # _pending==0 and return False even though the event was successfully sent.
+            with self._cond:
+                self._pending += 1
+                self._stats["enqueued"] += 1
+            try:
+                self._q.put_nowait(event)
+            except BaseException:
+                with self._cond:
+                    self._pending = max(0, self._pending - 1)
+                    self._stats["enqueued"] = max(0, self._stats["enqueued"] - 1)
+                    self._cond.notify_all()
+                raise
         except queue.Full:
             with self._lock:
                 self._stats["dropped_queue_full"] += 1
@@ -90,9 +103,6 @@ class Transport:
             return False
         except Exception:  # pragma: no cover - never propagate into user code
             return False
-        with self._lock:
-            self._pending += 1
-            self._stats["enqueued"] += 1
         return True
 
     def flush(self, timeout: float = 5.0) -> bool:
@@ -189,7 +199,7 @@ class Transport:
         if now < self._next_attempt:  # circuit open: don't hammer an unreachable server
             self._buffer(batch)
             return
-        outcome = self._send_with_retry(batch)
+        outcome = self._deliver(batch)
         if outcome == "ok":
             self._backoff = 1.0
             self._next_attempt = 0.0
@@ -199,6 +209,22 @@ class Transport:
             self._backoff = min(self._backoff * 2, 60.0)
             self._buffer(batch)
         # outcome == "drop": permanently rejected, already counted
+
+    def _deliver(self, events: list[dict[str, Any]]) -> str:
+        """Send a batch; if the server says too large, halve it until it fits (TH-013)."""
+        outcome = self._send_with_retry(events)
+        if outcome != "too_large":
+            return outcome
+        if len(events) == 1:
+            # Cannot split further; count as dropped
+            with self._lock:
+                self._stats["dropped_rejected"] += 1
+            return "drop"
+        mid = len(events) // 2
+        results = [self._deliver(events[:mid]), self._deliver(events[mid:])]
+        if "retry" in results:
+            return "retry"
+        return "ok" if "ok" in results else "drop"
 
     def _payload(self, events: list[dict[str, Any]]) -> bytes:
         body = {
@@ -219,7 +245,7 @@ class Transport:
             headers={"Content-Type": "application/json", "User-Agent": "tracenest-python"},
         )
         if self.api_key:
-            req.add_header("Authorization", f"Bearer {self.api_key}")
+            req.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # noqa: S310
                 resp.read()
@@ -227,6 +253,8 @@ class Transport:
         except urllib.error.HTTPError as exc:
             if exc.code in (408, 425, 429) or exc.code >= 500:
                 return "retry", f"HTTP {exc.code}"
+            if exc.code == 413:
+                return "too_large", f"HTTP {exc.code}"
             return "drop", f"HTTP {exc.code}"
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             return "retry", f"{type(exc).__name__}: {exc}"
@@ -236,10 +264,13 @@ class Transport:
         status, err = "retry", None
         for attempt in range(self.max_retries + 1):
             status, err = self._post(data)
-            if status != "retry":
+            if status not in ("retry",):
                 break
             if attempt < self.max_retries and not self._stop.is_set():
                 time.sleep(min(0.2 * (2**attempt), 2.0))
+        if status == "too_large":
+            # Caller (_deliver) will split; nothing counted here yet
+            return status
         with self._lock:
             if status == "ok":
                 self._stats["sent"] += len(events)

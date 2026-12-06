@@ -2,6 +2,26 @@
 
 All notable changes to TraceHarbor are documented here.
 
+## [0.4.0] — Unreleased
+
+Engineering audit release. No features removed.
+
+### Security
+- Local mode rejects foreign `Host` headers and cross-origin writes (DNS rebinding / cross-site POST); new `allowed_hosts` setting and `TRACENEST_ALLOWED_HOSTS` (TH-001).
+- Replay/evaluation/dataset/experiment mutations now require the `ingest` scope in addition to `read` (TH-002).
+- Experiments can no longer evaluate traces of another project (TH-003).
+- `llm_judge` only accepts loopback Ollama URLs (TH-004).
+- `/stats/facets` no longer lists other projects' environments (TH-005).
+- Redaction no longer skips structures nested deeper than 12 levels (TH-007).
+- SDK no longer forwards the API key on HTTP redirects (TH-015).
+- Warning when the server is exposed with authentication disabled (TH-016).
+
+### Fixed
+- Deleting or pruning a source trace no longer strips payloads from its branch replays (TH-012).
+- SDK splits batches rejected with HTTP 413 instead of dropping them (TH-013); `flush()` no longer reports failure after an enqueue/worker race (TH-014).
+- Invalid `log_level` is rejected before it is saved (it could stop the server from starting) (TH-008); bad `TRACENEST_*` values give a configuration error, not a traceback (TH-009); database passwords containing `@` are fully masked (TH-010); `keys create` validates scopes (TH-011).
+- List endpoints for replays/evaluators/datasets/experiments validate `limit`/`offset` (TH-006).
+
 ## [0.3.0] — 2026-Q4
 
 ### Added (Phase C — Evaluation Engine)

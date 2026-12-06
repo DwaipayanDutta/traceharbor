@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 
 from tracenest.api.dependencies import PrincipalDep, SessionDep, require
@@ -30,6 +30,7 @@ from tracenest.storage.models import (
     EvaluationResult,
     Experiment,
     Project,
+    Trace,
 )
 
 router = APIRouter(tags=["evaluation"])
@@ -221,7 +222,7 @@ def _dataset_out(session: SessionDep, ds: EvaluationDataset, include_items: bool
 # Evaluator endpoints  GET/POST /api/v1/evaluations
 # ---------------------------------------------------------------------------
 
-@router.post("/api/v1/evaluations", status_code=201, dependencies=[require("read")])
+@router.post("/api/v1/evaluations", status_code=201, dependencies=[require("read"), require("ingest")])
 def create_evaluator(
     body: EvaluationCreate,
     session: SessionDep,
@@ -250,8 +251,8 @@ def create_evaluator(
 def list_evaluators(
     session: SessionDep,
     principal: PrincipalDep,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     vis = principal.visible_project_ids
     q = select(Evaluation)
@@ -268,7 +269,7 @@ def get_evaluator(ev_id: str, session: SessionDep, principal: PrincipalDep) -> E
     return EvaluationOut.model_validate(_own_evaluation(session, principal, ev_id))
 
 
-@router.delete("/api/v1/evaluations/{ev_id}", status_code=204, dependencies=[require("read")])
+@router.delete("/api/v1/evaluations/{ev_id}", status_code=204, dependencies=[require("read"), require("ingest")])
 def delete_evaluator(ev_id: str, session: SessionDep, principal: PrincipalDep) -> None:
     ev = _own_evaluation(session, principal, ev_id)
     session.delete(ev)
@@ -279,7 +280,7 @@ def delete_evaluator(ev_id: str, session: SessionDep, principal: PrincipalDep) -
 # Dataset endpoints  GET/POST /api/v1/datasets
 # ---------------------------------------------------------------------------
 
-@router.post("/api/v1/datasets", status_code=201, dependencies=[require("read")])
+@router.post("/api/v1/datasets", status_code=201, dependencies=[require("read"), require("ingest")])
 def create_dataset(
     body: DatasetCreate,
     session: SessionDep,
@@ -306,8 +307,8 @@ def create_dataset(
 def list_datasets(
     session: SessionDep,
     principal: PrincipalDep,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     vis = principal.visible_project_ids
     q = select(EvaluationDataset)
@@ -325,7 +326,7 @@ def get_dataset(dataset_id: str, session: SessionDep, principal: PrincipalDep) -
     return _dataset_out(session, ds)
 
 
-@router.post("/api/v1/datasets/{dataset_id}/items", status_code=201, dependencies=[require("read")])
+@router.post("/api/v1/datasets/{dataset_id}/items", status_code=201, dependencies=[require("read"), require("ingest")])
 def add_dataset_item(
     dataset_id: str,
     body: DatasetItemIn,
@@ -350,7 +351,7 @@ def add_dataset_item(
     )
 
 
-@router.delete("/api/v1/datasets/{dataset_id}", status_code=204, dependencies=[require("read")])
+@router.delete("/api/v1/datasets/{dataset_id}", status_code=204, dependencies=[require("read"), require("ingest")])
 def delete_dataset(dataset_id: str, session: SessionDep, principal: PrincipalDep) -> None:
     ds = _own_dataset(session, principal, dataset_id)
     session.delete(ds)
@@ -361,7 +362,7 @@ def delete_dataset(dataset_id: str, session: SessionDep, principal: PrincipalDep
 # Experiment endpoints  POST /api/v1/experiments,  GET /api/v1/experiments
 # ---------------------------------------------------------------------------
 
-@router.post("/api/v1/experiments", status_code=201, dependencies=[require("read")])
+@router.post("/api/v1/experiments", status_code=201, dependencies=[require("read"), require("ingest")])
 def create_experiment(
     body: ExperimentCreate,
     session: SessionDep,
@@ -377,6 +378,13 @@ def create_experiment(
     _own_dataset(session, principal, body.dataset_id)
     # Verify evaluators are visible
     vis = principal.visible_project_ids
+    # Cross-project trace leak prevention (TH-003): project-scoped keys may only
+    # evaluate traces that belong to their own project.
+    if vis is not None and body.trace_ids:
+        for tid in body.trace_ids:
+            t = session.get(Trace, tid)
+            if t is None or t.project_id not in vis:
+                raise ApiError(404, "not_found", f"Trace {tid!r} not found")
     for eid in body.evaluator_ids:
         ev = session.get(Evaluation, eid)
         if ev is None or (vis is not None and ev.project_id not in vis):
@@ -407,8 +415,8 @@ def list_experiments(
     session: SessionDep,
     principal: PrincipalDep,
     dataset_id: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     vis = principal.visible_project_ids
     q = select(Experiment).join(

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from tracenest._version import __version__
 from tracenest.api.bus import EventBus
 from tracenest.api.errors import install_handlers
-from tracenest.api.middleware import RequestContextMiddleware
+from tracenest.api.middleware import HostGuardMiddleware, RequestContextMiddleware
 from tracenest.api.routes import (
     evaluations,
     ingest,
@@ -79,6 +79,7 @@ def create_app(settings: Settings | None = None, *, shutdown_token: str | None =
         docs_url="/docs", redoc_url=None, openapi_url="/api/v1/openapi.json",
     )
     app.state.settings = settings
+    app.add_middleware(HostGuardMiddleware, settings_getter=lambda: app.state.settings)
     app.add_middleware(RequestContextMiddleware, max_request_bytes_getter=lambda: settings.max_request_bytes)
     install_handlers(app)
     for r in (system.router, projects.router, ingest.router, traces.router, stats.router, settings_router(), stream.router, replays.router, evaluations.router):

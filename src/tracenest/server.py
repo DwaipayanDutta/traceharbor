@@ -124,6 +124,14 @@ def _open_browser_when_ready(settings: Settings) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+def security_warnings(settings: Settings) -> list[str]:
+    """Configuration combinations that expose data without protection."""
+    if not settings.is_local_bind and not settings.auth_required:
+        return [f"WARNING: listening on {settings.host} with authentication disabled "
+                "(require_auth=false): anyone who can reach this port can read and delete all data."]
+    return []
+
+
 def banner(settings: Settings) -> str:
     return (
         "\nTraceHarbor is running!\n\n"
@@ -147,6 +155,8 @@ def serve(settings: Settings, *, open_browser: bool) -> None:
     server = uvicorn.Server(config)
     app.state.server = server
     write_pid_file(settings, token)
+    for warning in security_warnings(settings):
+        print(warning, flush=True)  # noqa: T201
     print(banner(settings) + "\nPress CTRL+C to stop.\n", flush=True)  # noqa: T201
     if open_browser:
         _open_browser_when_ready(settings)

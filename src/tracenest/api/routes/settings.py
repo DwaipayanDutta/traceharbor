@@ -4,7 +4,13 @@ from fastapi import APIRouter, Request
 
 from tracenest.api.dependencies import PrincipalDep
 from tracenest.api.errors import ApiError
-from tracenest.config import CaptureSettings, ConfigError, RedactionSettings, save_settings
+from tracenest.config import (
+    CaptureSettings,
+    ConfigError,
+    RedactionSettings,
+    normalize_log_level,
+    save_settings,
+)
 from tracenest.schemas.api import SettingsPatch
 
 router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
@@ -28,6 +34,13 @@ def patch_settings(body: SettingsPatch, request: Request, principal: PrincipalDe
         raise ApiError(403, "forbidden", "Settings require local admin access")
     s = request.app.state.settings
     data = body.model_dump(exclude_unset=True)
+    if data.get("log_level") is None:
+        data.pop("log_level", None)
+    elif "log_level" in data:
+        try:
+            data["log_level"] = normalize_log_level(data["log_level"])
+        except ValueError as exc:
+            raise ApiError(422, "validation_error", str(exc)) from exc
     try:
         if "redaction" in data and data["redaction"] is not None:
             s.redaction = RedactionSettings(**{**s.redaction.model_dump(), **data.pop("redaction")})

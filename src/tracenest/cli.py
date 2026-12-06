@@ -453,9 +453,12 @@ def keys_create(project: str, scope: Annotated[list[str], typer.Option("--scope"
     """Create an API key for remote ingestion. The key is displayed once."""
     from sqlalchemy import select
 
-    from tracenest.security.keys import generate_key
+    from tracenest.security.keys import VALID_SCOPES, generate_key
     from tracenest.storage.models import APIKey, Project
 
+    bad = sorted(set(scope) - VALID_SCOPES)
+    if bad:
+        raise fail(f"Unknown scope(s) {bad}; valid scopes: {', '.join(sorted(VALID_SCOPES))}.")
     db, _ = _services(_settings(data_dir))
     with db.session() as session:
         p = session.scalar(select(Project).where(Project.slug == project))

@@ -1,7 +1,7 @@
-"""initial schema
+﻿"""initial schema
 
 Revision ID: 0001
-Revises: 
+Revises:
 Create Date: 2026-11-26 05:48:25.981348
 """
 from alembic import op

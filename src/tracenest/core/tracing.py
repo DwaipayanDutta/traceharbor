@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import logging
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,7 +12,17 @@ from sqlalchemy import String, cast, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from tracenest.artifacts.store import ArtifactStore, StorageError
-from tracenest.storage.models import Artifact, Environment, Project, Span, SpanEvent, Trace
+from tracenest.storage.models import (
+    Artifact,
+    Environment,
+    Project,
+    ReplaySession,
+    Span,
+    SpanEvent,
+    Trace,
+)
+
+log = logging.getLogger("tracenest.core")
 
 SORTABLE = {
     "started_at": Trace.started_at, "duration_ms": Trace.duration_ms, "name": Trace.name,
@@ -146,10 +157,78 @@ def span_detail(session: Session, store: ArtifactStore, sp: Span) -> dict[str, A
     return d
 
 
+def _chunks(items: Sequence[str], size: int = 400) -> Iterator[Sequence[str]]:
+    for i in range(0, len(items), size):
+        yield items[i : i + size]
+
+
+def _branch_traces_of(session: Session, trace_ids: Sequence[str]) -> list[str]:
+    """Return trace IDs created by branch replays of trace_ids (transitively)."""
+    seen = set(trace_ids)
+    found: list[str] = []
+    frontier = sorted(seen)
+    while frontier:
+        nxt: list[str] = []
+        for chunk in _chunks(frontier):
+            rows = session.scalars(
+                select(ReplaySession.replay_trace_id).where(
+                    ReplaySession.source_trace_id.in_(chunk),
+                    ReplaySession.replay_trace_id.is_not(None),
+                )
+            )
+            for tid in rows:
+                if tid and tid not in seen:
+                    seen.add(tid)
+                    found.append(tid)
+                    nxt.append(tid)
+        frontier = nxt
+    return found
+
+
+def _preserve_branch_artifacts(session: Session, store: ArtifactStore, trace_ids: Sequence[str]) -> None:
+    """Transfer artifact ownership from doomed traces to their branch traces."""
+    doomed = set(trace_ids)
+    inherited: dict[str, Artifact] = {}
+    for tid in _branch_traces_of(session, trace_ids):
+        spans = list(session.scalars(select(Span).where(Span.trace_id == tid)))
+        refs = sorted({r for sp in spans
+                       for r in (sp.input_reference, sp.output_reference, sp.error_reference) if r})
+        shared: dict[str, Artifact] = {a: inherited[a] for a in refs if a in inherited}
+        for chunk in _chunks(refs):
+            for art in session.scalars(
+                select(Artifact).where(Artifact.id.in_(chunk), Artifact.trace_id.in_(doomed))
+            ):
+                shared[art.id] = art
+        remap: dict[str, str] = {}
+        for aid, art in shared.items():
+            if aid not in inherited:
+                art.trace_id = tid  # first branch inherits the row
+                inherited[aid] = art
+                continue
+            try:  # second+ branch gets a file copy
+                key, checksum, size = store.put(store.get(art.storage_key, art.checksum), art.mime_type)
+            except StorageError as exc:
+                log.warning("could not preserve artifact for branch trace",
+                            extra={"trace_id": tid, "error": str(exc)})
+                continue
+            copy = Artifact(trace_id=tid, span_id=art.span_id, kind=art.kind,
+                            storage_key=key, mime_type=art.mime_type, size_bytes=size, checksum=checksum)
+            session.add(copy)
+            session.flush()
+            remap[aid] = copy.id
+        if remap:
+            for sp in spans:
+                sp.input_reference = remap.get(sp.input_reference or "", sp.input_reference)
+                sp.output_reference = remap.get(sp.output_reference or "", sp.output_reference)
+                sp.error_reference = remap.get(sp.error_reference or "", sp.error_reference)
+    session.flush()
+
+
 def delete_traces(session: Session, store: ArtifactStore, trace_ids: Sequence[str]) -> int:
     """Delete traces (DB cascade) and their artifact files. Returns deleted trace count."""
     if not trace_ids:
         return 0
+    _preserve_branch_artifacts(session, store, trace_ids)
     keys = list(session.scalars(select(Artifact.storage_key).where(Artifact.trace_id.in_(trace_ids))))
     res = session.execute(delete(Trace).where(Trace.id.in_(trace_ids)))
     session.flush()

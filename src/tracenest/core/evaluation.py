@@ -23,10 +23,12 @@ Safety rules
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -249,13 +251,38 @@ def _custom_python(config: dict[str, Any], ctx: dict[str, Any]) -> EvalScore:
     return EvalScore(0.0, False, _CUSTOM_PYTHON_DISABLED_REASON)
 
 
+DEFAULT_OLLAMA_URL = "http://localhost:11434"
+
+
+def check_ollama_url(url: Any) -> str | None:
+    """Return a problem description unless url is an http(s) URL on a loopback host."""
+    try:
+        parts = urlsplit(str(url))
+        host = parts.hostname or ""
+        _ = parts.port  # raises ValueError on malformed port
+    except ValueError:
+        return "ollama_url is not a valid URL"
+    if parts.scheme not in ("http", "https") or parts.username or parts.password:
+        return "ollama_url must be a plain http(s) URL without credentials"
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host.lower() == "localhost"
+    if not loopback:
+        return "ollama_url must point to a loopback host (localhost, 127.0.0.1 or ::1); llm_judge is local-only"
+    return None
+
+
 def _llm_judge(config: dict[str, Any], ctx: dict[str, Any]) -> EvalScore:
     """Optional Ollama-based LLM judge. Returns a neutral score if unavailable."""
+    url_problem = check_ollama_url(config.get("ollama_url", DEFAULT_OLLAMA_URL))
+    if url_problem:
+        return EvalScore(0.0, False, url_problem)
     try:
         import httpx  # type: ignore[import-not-found]
     except ImportError:
         return EvalScore(0.5, False, "llm_judge unavailable: httpx not installed")
-    ollama_url = str(config.get("ollama_url", "http://localhost:11434")).rstrip("/")
+    ollama_url = str(config.get("ollama_url", DEFAULT_OLLAMA_URL)).rstrip("/")
     model = str(config.get("model", "llama3"))
     pass_threshold = float(config.get("pass_threshold", 0.7))
     prompt_template = str(config.get(
@@ -334,6 +361,8 @@ def validate_evaluator_config(evaluator_type: str, config: dict[str, Any]) -> st
             f"evaluator_type {evaluator_type!r} requires config "
             f"key(s): {missing}"
         )
+    if evaluator_type == "llm_judge" and "ollama_url" in config:
+        return check_ollama_url(config["ollama_url"])
     return None
 
 

@@ -159,9 +159,9 @@ def test_state_survives_restart(settings):
 
     from tracenest.api.app import create_app
 
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
         post(c, simple_trace())
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
         assert c.get("/api/v1/traces/trace0001").json()["name"] == "wf"
         assert c.get("/api/v1/traces/trace0001/spans/aspan0001").json()["output"] == {"a": 1}
 

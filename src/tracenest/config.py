@@ -12,9 +12,18 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 DEFAULT_HOST = "127.0.0.1"
+LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+
+
+def normalize_log_level(value: str) -> str:
+    level = value.strip().upper()
+    level = "WARNING" if level == "WARN" else level
+    if level not in LOG_LEVELS:
+        raise ValueError(f"log_level must be one of {', '.join(sorted(LOG_LEVELS))} (got {value!r})")
+    return level
 DEFAULT_PORT = 7331
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
@@ -46,6 +55,12 @@ class Settings(BaseModel):
     open_browser: bool = True
     allow_remote: bool = False  # explicit opt-in for non-localhost binding
     require_auth: bool | None = None  # None => auto (True when bound beyond localhost)
+    allowed_hosts: list[str] = Field(default_factory=list)
+
+    @field_validator("log_level")
+    @classmethod
+    def _valid_log_level(cls, v: str) -> str:
+        return normalize_log_level(v)
     default_project: str = "default"
     retention_days: int | None = Field(None, ge=1)
     max_request_bytes: int = 10 * 1024 * 1024
@@ -96,7 +111,7 @@ class Settings(BaseModel):
         d = json.loads(self.model_dump_json())
         if self.database_url and "@" in self.database_url:
             scheme, rest = self.database_url.split("://", 1)
-            d["database_url"] = f"{scheme}://***@{rest.split('@', 1)[1]}"
+            d["database_url"] = f"{scheme}://***@{rest.rsplit('@', 1)[1]}"
         d["auth_required"] = self.auth_required
         return d
 
@@ -115,11 +130,24 @@ _ENV_MAP: dict[str, tuple[str, type]] = {
     "TRACENEST_ALLOW_REMOTE": ("allow_remote", bool),
     "TRACENEST_REQUIRE_AUTH": ("require_auth", bool),
     "TRACENEST_RETENTION_DAYS": ("retention_days", int),
+    "TRACENEST_ALLOWED_HOSTS": ("allowed_hosts", list),
 }
 
 
 def _coerce_bool(v: str) -> bool:
     return v.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _coerce_env(env: str, raw: str, typ: type) -> Any:
+    """Convert an environment value; invalid input is a ConfigError naming the variable."""
+    try:
+        if typ is bool:
+            return _coerce_bool(raw)
+        if typ is list:
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return typ(raw)
+    except ValueError as exc:
+        raise ConfigError(f"Invalid value for environment variable {env}: {raw!r} ({exc})") from exc
 
 
 def load_settings(data_dir: Path | str | None = None, **overrides: Any) -> Settings:
@@ -134,8 +162,7 @@ def load_settings(data_dir: Path | str | None = None, **overrides: Any) -> Setti
             raise ConfigError(f"Cannot read {cfg}: {exc}. Fix or delete the file.") from exc
     for env, (key, typ) in _ENV_MAP.items():
         if env in os.environ:
-            raw = os.environ[env]
-            values[key] = _coerce_bool(raw) if typ is bool else typ(raw)
+            values[key] = _coerce_env(env, os.environ[env], typ)
     values.update({k: v for k, v in overrides.items() if v is not None})
     values["data_dir"] = base_dir
     try:

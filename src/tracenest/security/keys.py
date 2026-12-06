@@ -7,6 +7,8 @@ import hmac
 import secrets
 
 PREFIX = "tn_"
+# ``ingest`` is the write scope (events, evaluations, replays); ``read`` is query access.
+VALID_SCOPES = frozenset({"ingest", "read"})
 
 
 def generate_key() -> tuple[str, str]:

@@ -61,8 +61,13 @@ class Redactor:
 
     def redact(self, obj: Any, _depth: int = 0) -> Any:
         """Return a redacted copy of an already JSON-compatible structure."""
-        if not self.enabled or _depth > 12:
+        if not self.enabled:
             return obj
+        if _depth > 12:
+            # Never silently pass unexamined structure through (TH-007)
+            if isinstance(obj, (dict, list)):
+                return "[REDACTED: max depth]"
+            return self.redact_str(obj) if isinstance(obj, str) else obj
         if isinstance(obj, dict):
             out: dict[Any, Any] = {}
             for k, v in obj.items():
