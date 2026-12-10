@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tracenest.artifacts.store import ArtifactStore
+from tracenest.core.compare import unified_json_diff
 from tracenest.core.tracing import read_artifact, span_to_dict
 from tracenest.storage.models import Artifact, ReplaySession, Span, Trace, new_id, utcnow
 
@@ -313,6 +314,10 @@ def run_branch(
         )
         session.add(branch_span)
 
+        orig_out = read_artifact(session, store, sp.output_reference)
+        orig_inp = read_artifact(session, store, sp.input_reference)
+        new_out = ov.get("value") if (ov and output_changed) else orig_out
+        new_inp = ov.get("value") if (ov and input_changed) else orig_inp
         diff.append({
             "source_span_id": sp.id,
             "branch_span_id": branch_span_id,
@@ -327,6 +332,12 @@ def run_branch(
             "input_changed": input_changed,
             "output_changed": output_changed,
             "override_applied": bool(ov),
+            "orig_output": orig_out,
+            "branch_output": new_out,
+            "orig_input": orig_inp,
+            "branch_input": new_inp,
+            "output_diff": unified_json_diff(orig_out, new_out, "orig", "branch") if output_changed else [],
+            "input_diff": unified_json_diff(orig_inp, new_inp, "orig", "branch") if input_changed else [],
         })
 
     replay.replay_trace_id = branch_id
